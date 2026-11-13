@@ -32,8 +32,9 @@ Si la version a déjà été installée sans le module Web : Unity Hub > *Instal
 ## 2. Récupérer le projet
 
 ```bash
-git clone la-constellation-des-lutins
-cd tour-des-etoiles
+git clone https://github.com/Klafoutis/la-constellation-des-lutins.git
+cd la-constellation-des-lutins
+git switch develop
 ```
 
 ## 3. Lancer le serveur Anatidae
@@ -90,7 +91,19 @@ Documentation complète : https://github.com/XariusExcl/anatidae-arcade et https
 
 ## 8. Travailler à plusieurs avec Git
 
-- Une branche par fonctionnalité (`feature/poids`, `feature/loot`…), puis une *pull request* vers `main`. Ne pas travailler directement sur `main`.
+- **`develop`** est la branche principale de développement. **`main`** ne reçoit que les versions stables (livrables, pitch).
+- **Une branche par fonctionnalité**, créée à partir de `develop` : `feature/poids`, `feature/loot`, `feature/api-scores`…
+- Une fois la fonctionnalité terminée : *pull request* de la branche `feature/...` vers `develop`, relue par un autre membre, puis fusion. Ne jamais travailler directement sur `develop` ni sur `main`.
+
+```bash
+git switch develop
+git pull
+git switch -c feature/nom-de-la-fonctionnalite
+# ... travail, commits ...
+git push -u origin feature/nom-de-la-fonctionnalite
+# puis ouvrir la pull request vers develop sur GitHub
+```
+
 - **Une seule personne à la fois par scène Unity** : les fusions de scènes provoquent des conflits difficiles à résoudre. Découper en prefabs pour éviter cela.
 - Toujours versionner les fichiers `.meta` avec leurs fichiers.
 - Ne jamais versionner `Library/`, `Logs/`, `UserSettings/` ni le build WebGL (déjà dans `.gitignore`).
