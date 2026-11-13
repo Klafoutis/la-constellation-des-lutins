@@ -32,7 +32,7 @@ Si la version a déjà été installée sans le module Web : Unity Hub > *Instal
 ## 2. Récupérer le projet
 
 ```bash
-git clone <URL-du-depot>
+git clone la-constellation-des-lutins
 cd tour-des-etoiles
 ```
 
