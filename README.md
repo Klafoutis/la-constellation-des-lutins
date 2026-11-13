@@ -63,7 +63,7 @@ Ouvrir http://localhost:3000 : on voit le menu de la borne. Laisser le terminal 
 3. Cliquer sur *Build* et choisir le dossier **`anatidae-arcade/public/tourdesetoiles`**.
 4. Relancer le serveur si besoin, ouvrir http://localhost:3000 : le jeu apparaît dans le menu.
 
-Le dossier `public/tourdesetoiles/` doit contenir `index.html`, `info.json`, `thumbnail.png` et `Build/`. `info.json` est déjà fourni ; **`thumbnail.png` reste à ajouter**. Le nom du dossier doit rester identique à `HighscoreManager.GameName` (`tourdesetoiles`). Le build lui-même n'est pas versionné : chacun le refait en local.
+Le dossier `public/tourdesetoiles/` doit contenir `index.html`, `info.json`, `thumbnail.png` et `Build/`. `info.json` et `thumbnail.png` (illustration provisoire) sont déjà fournis. Le nom du dossier doit rester identique à `HighscoreManager.GameName` (`tourdesetoiles`). Le build lui-même n'est pas versionné : chacun le refait en local.
 
 ## 6. Commandes en jeu (clavier)
 
@@ -127,7 +127,6 @@ Fonctionnalités que le toolkit ne fournit pas :
 - Dead zone du joystick.
 - Attract mode (animation de 20 s) et `attractmode.mp4`.
 - Envoi des scores vers le site du jeu (VPS) et back-office de difficulté.
-- `thumbnail.png`.
 
 ## Modifications par rapport au toolkit d'origine
 
