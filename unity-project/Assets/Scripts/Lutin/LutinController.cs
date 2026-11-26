@@ -27,6 +27,9 @@ public class LutinController : MonoBehaviour
     public bool IsDodging => dodgeTimer > 0f;
     public Vector3 Facing => facing;
 
+    // Une esquive commence (son, animation, mesures d'équilibrage).
+    public event System.Action<LutinController, WeightTier> Dodged;
+
     void Awake()
     {
         body = GetComponent<CharacterController>();
@@ -112,6 +115,7 @@ public class LutinController : MonoBehaviour
         dodgeIsRoll = tier.roll;
         nextDodgeTime = Time.time + dodgeDuration + tier.dodgeCooldown;
         stats.SetInvincible(tier.invincibleDuration);
+        Dodged?.Invoke(this, stats.Tier);
     }
 
     void EndDodge()

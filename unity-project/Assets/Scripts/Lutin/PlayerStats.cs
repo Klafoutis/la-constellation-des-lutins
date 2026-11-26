@@ -26,6 +26,8 @@ public class PlayerStats : MonoBehaviour
     public event Action<PlayerStats> StatsChanged; // HUD, sac à dos
     public event Action<PlayerStats> Died;
     public event Action<PlayerStats> Revived;      // en plus du contrat : replacer le lutin
+    public event Action<PlayerStats, float> Damaged;       // dégâts reçus (HUD, mesures d'équilibrage)
+    public event Action<PlayerStats, float> DamageAvoided; // dégâts évités grâce à l'esquive
 
     // Appelé par LutinsManager juste après l'apparition du lutin.
     public void Setup(int index, LutinSettings lutinSettings)
@@ -99,8 +101,14 @@ public class PlayerStats : MonoBehaviour
 
     public void TakeDamage(float amount)
     {
-        if (IsDead || amount <= 0f || IsInvincible) return;
+        if (IsDead || amount <= 0f) return;
+        if (IsInvincible)
+        {
+            DamageAvoided?.Invoke(this, amount);
+            return;
+        }
         health = Mathf.Max(0f, health - amount);
+        Damaged?.Invoke(this, amount);
         StatsChanged?.Invoke(this);
         if (health <= 0f) Die();
     }

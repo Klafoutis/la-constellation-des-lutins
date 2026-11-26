@@ -147,6 +147,7 @@ public static class LutinSetupBuilder
         // Outils de test
         var tests = new GameObject("Tests").transform;
         tests.gameObject.AddComponent<LutinTestPanel>();
+        tests.gameObject.AddComponent<PoidsMesures>();
 
         for (int i = 0; i < 3; i++)
         {
@@ -164,10 +165,12 @@ public static class LutinSetupBuilder
         rb.isKinematic = true;
         trap.AddComponent<PiegeTest>();
 
-        // Objets de poids différents
-        AddObjet(tests, "Plume", 1f, new Vector3(4f, 0.3f, -2f), new Color(1f, 1f, 1f));
+        // Un objet de chaque poids, sur l'échelle 1 à 5 proposée pour les objets.
+        AddObjet(tests, "Plume", 1f, new Vector3(3f, 0.3f, -2f), new Color(1f, 1f, 1f));
+        AddObjet(tests, "Bourse", 2f, new Vector3(4.5f, 0.3f, -2f), new Color(0.55f, 0.35f, 0.2f));
         AddObjet(tests, "Pierre", 3f, new Vector3(6f, 0.3f, -2f), new Color(0.5f, 0.5f, 0.5f));
-        AddObjet(tests, "Enclume", 6f, new Vector3(8f, 0.3f, -2f), new Color(0.2f, 0.2f, 0.25f));
+        AddObjet(tests, "Marteau", 4f, new Vector3(7.5f, 0.3f, -2f), new Color(0.35f, 0.45f, 0.35f));
+        AddObjet(tests, "Enclume", 5f, new Vector3(9f, 0.3f, -2f), new Color(0.2f, 0.2f, 0.25f));
 
         EnsureFolder("Assets/Scenes");
         EditorSceneManager.SaveScene(scene, ScenePath);

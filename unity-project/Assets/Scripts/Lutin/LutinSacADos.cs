@@ -33,7 +33,9 @@ public class LutinSacADos : MonoBehaviour
     void Refresh(PlayerStats s)
     {
         var settings = s.Settings;
-        float t = settings.backpackFullWeight > 0f ? Mathf.Clamp01(s.TotalWeight / settings.backpackFullWeight) : 0f;
+        // Le sac est plein au poids maximum du back-office s'il existe, sinon au poids de référence.
+        float full = GameSettings.MaxWeight > 0f ? GameSettings.MaxWeight : settings.backpackFullWeight;
+        float t = full > 0f ? Mathf.Clamp01(s.TotalWeight / full) : 0f;
         targetFactor = Mathf.Lerp(settings.backpackMinScale, settings.backpackMaxScale, t);
     }
 

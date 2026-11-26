@@ -82,11 +82,12 @@ public class LutinTestPanel : MonoBehaviour
 
         GUILayout.BeginArea(new Rect(20, 20, 900, 300), GUI.skin.box);
         GUILayout.Label("P1 : WASD, F attaque, G esquive   |   P2 : flèches, pavé 1 attaque (et arrivée), pavé 2 esquive", style);
-        GUILayout.Label("K salle terminée · L / M retirer un objet P1 / P2 · H soigner", style);
+        GUILayout.Label("K salle terminée · L / M retirer un objet P1 / P2 · H soigner · P / R mesures de poids", style);
+        string max = GameSettings.MaxWeight > 0f ? $" / {GameSettings.MaxWeight:0.#}" : "";
         foreach (var p in m.Players)
         {
             string state = p.IsDead ? "MORT" : (p.IsInvincible ? "invincible" : "");
-            GUILayout.Label($"P{p.PlayerIndex} : vie {p.Health:0}/{p.MaxHealth:0} · poids {p.TotalWeight:0.#} · {p.Tier} · objets {p.Items.Count}  {state}", style);
+            GUILayout.Label($"P{p.PlayerIndex} : vie {p.Health:0}/{p.MaxHealth:0} · poids {p.TotalWeight:0.#}{max} · {p.Tier} · objets {p.Items.Count}  {state}", style);
         }
         if (m.Players.Count < 2) GUILayout.Label("Joueur 2 : appuyer sur son bouton d'attaque pour rejoindre", style);
         if (Time.unscaledTime < messageUntil) GUILayout.Label("→ " + message, style);

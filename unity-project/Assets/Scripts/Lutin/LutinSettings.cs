@@ -34,8 +34,8 @@ public class LutinSettings : ScriptableObject
     public float gravity = -25f;
 
     [Header("Poids : seuils des paliers (poids total)")]
-    [Tooltip("À partir de ce poids, le lutin est Normal")] public float normalFrom = 4f;
-    [Tooltip("À partir de ce poids, le lutin est Lourd")] public float lourdFrom = 10f;
+    [Tooltip("À partir de ce poids, le lutin est Normal")] public float normalFrom = 7f;
+    [Tooltip("À partir de ce poids, le lutin est Lourd")] public float lourdFrom = 15f;
 
     [Header("Poids : effets par palier")]
     public TierValues leger = new TierValues { speedMultiplier = 1f, dodgeDistance = 4.5f, dodgeDuration = 0.28f, invincibleDuration = 0.25f, dodgeCooldown = 0.25f, roll = true };
@@ -43,7 +43,7 @@ public class LutinSettings : ScriptableObject
     public TierValues lourd = new TierValues { speedMultiplier = 0.6f, dodgeDistance = 2f, dodgeDuration = 0.4f, invincibleDuration = 0.1f, dodgeCooldown = 0.5f, roll = false };
 
     [Header("Sac à dos")]
-    [Tooltip("Poids pour lequel le sac atteint sa taille maximale")] public float backpackFullWeight = 15f;
+    [Tooltip("Poids pour lequel le sac atteint sa taille maximale")] public float backpackFullWeight = 25f;
     public float backpackMinScale = 0.6f;
     public float backpackMaxScale = 1.8f;
 
