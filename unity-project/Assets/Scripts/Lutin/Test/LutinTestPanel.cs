@@ -21,8 +21,24 @@ public class LutinTestPanel : MonoBehaviour
             : $"P{index} est mort : il reviendra à la fin de la salle (touche K)");
     }
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [System.Runtime.InteropServices.DllImport("__Internal")]
+    static extern void BackToMenu();
+#endif
+
     void Update()
     {
+        // Bouton blanc / Échap : retour au menu Anatidae (dans le build WebGL uniquement).
+        // Dans le jeu final, c'est géré par Dev C avec le toolkit.
+        if (Input.GetButtonDown("Coin"))
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            BackToMenu();
+#else
+            Debug.Log("Retour au menu (actif uniquement dans le build WebGL)");
+#endif
+        }
+
         var m = LutinsManager.Instance;
         if (m == null) return;
 
