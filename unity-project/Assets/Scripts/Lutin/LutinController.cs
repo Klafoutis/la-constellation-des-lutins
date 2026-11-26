@@ -1,0 +1,150 @@
+using UnityEngine;
+
+// Déplacement isométrique 8 directions (T15), esquive avec frames d'invincibilité (T18),
+// effets du poids sur la vitesse et l'esquive (T20), mort et retour du lutin (T40).
+[RequireComponent(typeof(CharacterController), typeof(PlayerStats), typeof(LutinInput))]
+public class LutinController : MonoBehaviour
+{
+    [Tooltip("Modèle visuel du lutin (enfant) : tourne pendant la roulade, se couche à la mort")]
+    [SerializeField] Transform visual;
+
+    CharacterController body;
+    PlayerStats stats;
+    LutinInput input;
+    Transform cam;
+
+    float verticalSpeed;
+    Vector3 facing = Vector3.forward;
+
+    // Esquive en cours
+    float dodgeTimer;
+    float dodgeDuration;
+    float dodgeSpeed;
+    bool dodgeIsRoll;
+    Vector3 dodgeDir;
+    float nextDodgeTime;
+
+    public bool IsDodging => dodgeTimer > 0f;
+    public Vector3 Facing => facing;
+
+    void Awake()
+    {
+        body = GetComponent<CharacterController>();
+        stats = GetComponent<PlayerStats>();
+        input = GetComponent<LutinInput>();
+    }
+
+    void OnEnable()
+    {
+        stats.Died += OnDied;
+        stats.Revived += OnRevived;
+    }
+
+    void OnDisable()
+    {
+        stats.Died -= OnDied;
+        stats.Revived -= OnRevived;
+    }
+
+    void Update()
+    {
+        if (stats.IsDead || Time.deltaTime <= 0f) return;
+
+        var tier = stats.Settings.Get(stats.Tier);
+        Vector3 wish = ToWorld(input.Move);
+
+        if (input.DodgePressed && !IsDodging && Time.time >= nextDodgeTime)
+            StartDodge(wish, tier);
+
+        Vector3 horizontal;
+        if (IsDodging)
+        {
+            dodgeTimer -= Time.deltaTime;
+            horizontal = dodgeDir * dodgeSpeed;
+            if (!IsDodging) EndDodge();
+        }
+        else
+        {
+            horizontal = wish * stats.Settings.baseSpeed * tier.speedMultiplier;
+            if (wish != Vector3.zero) facing = wish;
+        }
+
+        // Gravité : pas de saut, mais le lutin doit suivre les pentes et descendre des marches.
+        if (body.isGrounded && verticalSpeed < 0f) verticalSpeed = -2f;
+        verticalSpeed += stats.Settings.gravity * Time.deltaTime;
+
+        Vector3 step = horizontal * Time.deltaTime;
+        if (LutinsManager.Instance != null)
+            step = LutinsManager.Instance.LimitSeparation(this, step);
+        step.y = verticalSpeed * Time.deltaTime;
+
+        body.Move(step);
+
+        // Le lutin se tourne vers sa direction.
+        if (facing != Vector3.zero)
+        {
+            var target = Quaternion.LookRotation(facing, Vector3.up);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, target, stats.Settings.turnSpeed * Time.deltaTime);
+        }
+
+        UpdateDodgeVisual();
+    }
+
+    // Le « haut » du joystick va vers le haut de l'écran : on tourne l'entrée selon l'orientation de la caméra.
+    Vector3 ToWorld(Vector2 move)
+    {
+        if (move == Vector2.zero) return Vector3.zero;
+        if (cam == null && Camera.main != null) cam = Camera.main.transform;
+        float yaw = cam != null ? cam.eulerAngles.y : 0f;
+        return Quaternion.Euler(0f, yaw, 0f) * new Vector3(move.x, 0f, move.y);
+    }
+
+    void StartDodge(Vector3 wish, LutinSettings.TierValues tier)
+    {
+        // Sans direction au joystick, on esquive vers l'avant du lutin.
+        dodgeDir = wish != Vector3.zero ? wish : facing;
+        facing = dodgeDir;
+        transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
+
+        dodgeDuration = Mathf.Max(0.05f, tier.dodgeDuration);
+        dodgeTimer = dodgeDuration;
+        dodgeSpeed = tier.dodgeDistance / dodgeDuration;
+        dodgeIsRoll = tier.roll;
+        nextDodgeTime = Time.time + dodgeDuration + tier.dodgeCooldown;
+        stats.SetInvincible(tier.invincibleDuration);
+    }
+
+    void EndDodge()
+    {
+        dodgeTimer = 0f;
+        if (visual != null) visual.localRotation = Quaternion.identity;
+    }
+
+    // Roulade : le modèle fait un tour complet vers l'avant. Pas de côté : petit écrasement.
+    void UpdateDodgeVisual()
+    {
+        if (visual == null || !IsDodging) return;
+        float t = 1f - dodgeTimer / dodgeDuration;
+        if (dodgeIsRoll)
+            visual.localRotation = Quaternion.Euler(360f * t, 0f, 0f);
+        else
+            visual.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * Mathf.PI) * 20f);
+    }
+
+    void OnDied(PlayerStats _)
+    {
+        EndDodge();
+        body.enabled = false; // le partenaire et les ennemis passent à travers
+        if (visual != null) visual.localRotation = Quaternion.Euler(90f, 0f, 0f); // lutin couché (provisoire)
+    }
+
+    void OnRevived(PlayerStats _)
+    {
+        if (visual != null) visual.localRotation = Quaternion.identity;
+        verticalSpeed = 0f;
+        // Le lutin revient à côté de son partenaire.
+        if (LutinsManager.Instance != null && LutinsManager.Instance.TryGetRevivePosition(this, out var pos))
+            transform.position = pos;
+        body.enabled = true;
+    }
+}

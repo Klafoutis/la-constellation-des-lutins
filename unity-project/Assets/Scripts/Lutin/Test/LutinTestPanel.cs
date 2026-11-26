@@ -1,0 +1,79 @@
+using UnityEngine;
+
+// OUTIL DE TEST de la scène Test_Lutin uniquement (pas pour le jeu final).
+//
+// Raccourcis clavier (PC uniquement, pas de bouton sur la borne) :
+//   K : simule « salle terminée » (RoomCleared) → résurrection en duo
+//   L : retire le dernier objet du joueur 1 (simule le marchand)
+//   M : retire le dernier objet du joueur 2
+//   H : soigne les deux lutins de 30
+// Affiche aussi l'état des lutins à l'écran.
+public class LutinTestPanel : MonoBehaviour
+{
+    void OnEnable() => GameEvents.PlayerDied += OnPlayerDied;
+    void OnDisable() => GameEvents.PlayerDied -= OnPlayerDied;
+
+    void OnPlayerDied(int index)
+    {
+        var m = LutinsManager.Instance;
+        Debug.Log(m != null && m.AllDead()
+            ? $"P{index} est mort : tous les lutins sont morts → fin de partie (décidée par Dev C)"
+            : $"P{index} est mort : il reviendra à la fin de la salle (touche K)");
+    }
+
+    void Update()
+    {
+        var m = LutinsManager.Instance;
+        if (m == null) return;
+
+        if (Input.GetKeyDown(KeyCode.K))
+        {
+            int dead = 0;
+            foreach (var p in m.Players) if (p.IsDead) dead++;
+            GameEvents.RaiseRoomCleared(1, 1);
+            ShowMessage(dead > 0
+                ? $"Salle terminée : {dead} lutin(s) ressuscité(s)"
+                : "Salle terminée : aucun lutin mort, rien à ressusciter");
+        }
+        if (Input.GetKeyDown(KeyCode.L)) RemoveLast(m, 0);
+        if (Input.GetKeyDown(KeyCode.M)) RemoveLast(m, 1);
+        if (Input.GetKeyDown(KeyCode.H)) foreach (var p in m.Players) p.Heal(30f);
+    }
+
+    static void RemoveLast(LutinsManager m, int i)
+    {
+        if (m.Players.Count <= i) return;
+        var p = m.Players[i];
+        if (p.Items.Count > 0) p.RemoveItem(p.Items[p.Items.Count - 1]);
+    }
+
+    GUIStyle style;
+    string message;
+    float messageUntil;
+
+    void ShowMessage(string text)
+    {
+        message = text;
+        messageUntil = Time.unscaledTime + 3f;
+        Debug.Log(text);
+    }
+
+    void OnGUI()
+    {
+        var m = LutinsManager.Instance;
+        if (m == null) return;
+        if (style == null) style = new GUIStyle(GUI.skin.label) { fontSize = 20 };
+
+        GUILayout.BeginArea(new Rect(20, 20, 900, 300), GUI.skin.box);
+        GUILayout.Label("P1 : WASD, F attaque, G esquive   |   P2 : flèches, pavé 1 attaque (et arrivée), pavé 2 esquive", style);
+        GUILayout.Label("K salle terminée · L / M retirer un objet P1 / P2 · H soigner", style);
+        foreach (var p in m.Players)
+        {
+            string state = p.IsDead ? "MORT" : (p.IsInvincible ? "invincible" : "");
+            GUILayout.Label($"P{p.PlayerIndex} : vie {p.Health:0}/{p.MaxHealth:0} · poids {p.TotalWeight:0.#} · {p.Tier} · objets {p.Items.Count}  {state}", style);
+        }
+        if (m.Players.Count < 2) GUILayout.Label("Joueur 2 : appuyer sur son bouton d'attaque pour rejoindre", style);
+        if (Time.unscaledTime < messageUntil) GUILayout.Label("→ " + message, style);
+        GUILayout.EndArea();
+    }
+}
