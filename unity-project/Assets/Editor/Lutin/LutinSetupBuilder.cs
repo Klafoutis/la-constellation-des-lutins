@@ -56,6 +56,7 @@ public static class LutinSetupBuilder
         var controller = root.AddComponent<LutinController>();
         var attack = root.AddComponent<LutinAttack>();
         var sac = root.AddComponent<LutinSacADos>();
+        root.AddComponent<LutinAnimator>(); // sans Animator pour l'instant : garde les visuels provisoires
 
         // Visuel provisoire : capsule + nez (pour voir la direction) + sac + épée.
         var visual = new GameObject("Visuel").transform;

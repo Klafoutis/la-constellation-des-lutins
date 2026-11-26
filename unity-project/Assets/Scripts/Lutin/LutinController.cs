@@ -27,6 +27,15 @@ public class LutinController : MonoBehaviour
     public bool IsDodging => dodgeTimer > 0f;
     public Vector3 Facing => facing;
 
+    // Pour l'animation : vitesse horizontale réelle (unités/s), durée et type de l'esquive en cours.
+    public float CurrentSpeed { get; private set; }
+    public float DodgeDuration => dodgeDuration;
+    public bool DodgeIsRoll => dodgeIsRoll;
+
+    // Visuels provisoires faits par le code (roulade, lutin couché à la mort).
+    // LutinAnimator les coupe quand de vraies animations sont branchées.
+    public bool ProceduralVisuals { get; set; } = true;
+
     // Une esquive commence (son, animation, mesures d'équilibrage).
     public event System.Action<LutinController, WeightTier> Dodged;
 
@@ -51,7 +60,11 @@ public class LutinController : MonoBehaviour
 
     void Update()
     {
-        if (stats.IsDead || Time.deltaTime <= 0f) return;
+        if (stats.IsDead || Time.deltaTime <= 0f)
+        {
+            CurrentSpeed = 0f;
+            return;
+        }
 
         var tier = stats.Settings.Get(stats.Tier);
         Vector3 wish = ToWorld(input.Move);
@@ -81,7 +94,11 @@ public class LutinController : MonoBehaviour
             step = LutinsManager.Instance.LimitSeparation(this, step);
         step.y = verticalSpeed * Time.deltaTime;
 
+        Vector3 before = transform.position;
         body.Move(step);
+        Vector3 moved = transform.position - before;
+        moved.y = 0f;
+        CurrentSpeed = moved.magnitude / Time.deltaTime; // vitesse réelle, murs compris
 
         // Le lutin se tourne vers sa direction.
         if (facing != Vector3.zero)
@@ -121,13 +138,13 @@ public class LutinController : MonoBehaviour
     void EndDodge()
     {
         dodgeTimer = 0f;
-        if (visual != null) visual.localRotation = Quaternion.identity;
+        if (visual != null && ProceduralVisuals) visual.localRotation = Quaternion.identity;
     }
 
     // Roulade : le modèle fait un tour complet vers l'avant. Pas de côté : petit écrasement.
     void UpdateDodgeVisual()
     {
-        if (visual == null || !IsDodging) return;
+        if (visual == null || !ProceduralVisuals || !IsDodging) return;
         float t = 1f - dodgeTimer / dodgeDuration;
         if (dodgeIsRoll)
             visual.localRotation = Quaternion.Euler(360f * t, 0f, 0f);
@@ -139,12 +156,12 @@ public class LutinController : MonoBehaviour
     {
         EndDodge();
         body.enabled = false; // le partenaire et les ennemis passent à travers
-        if (visual != null) visual.localRotation = Quaternion.Euler(90f, 0f, 0f); // lutin couché (provisoire)
+        if (visual != null && ProceduralVisuals) visual.localRotation = Quaternion.Euler(90f, 0f, 0f); // lutin couché (provisoire)
     }
 
     void OnRevived(PlayerStats _)
     {
-        if (visual != null) visual.localRotation = Quaternion.identity;
+        if (visual != null && ProceduralVisuals) visual.localRotation = Quaternion.identity;
         verticalSpeed = 0f;
         // Le lutin revient à côté de son partenaire.
         if (LutinsManager.Instance != null && LutinsManager.Instance.TryGetRevivePosition(this, out var pos))

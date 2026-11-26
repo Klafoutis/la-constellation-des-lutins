@@ -24,6 +24,13 @@ public class LutinAttack : MonoBehaviour
 
     public bool IsAttacking => swingTimer > 0f;
 
+    // Pour l'animation et les sons : un coup d'épée part / le lutin interagit avec un objet.
+    public event System.Action<LutinAttack> Attacked;
+    public event System.Action<LutinAttack> Interacted;
+
+    // Balayage de l'épée fait par le code. LutinAnimator le coupe quand de vraies animations sont branchées.
+    public bool ProceduralVisuals { get; set; } = true;
+
     void Awake()
     {
         stats = GetComponent<PlayerStats>();
@@ -59,6 +66,7 @@ public class LutinAttack : MonoBehaviour
         }
 
         if (best == null) return false;
+        Interacted?.Invoke(this);
         best.Interact(stats);
         return true;
     }
@@ -69,6 +77,7 @@ public class LutinAttack : MonoBehaviour
         float speedBonus = Mathf.Max(0f, stats.GetEffectTotal(ItemEffect.AttackSpeed));
         nextAttackTime = Time.time + s.attackCooldown / (1f + speedBonus);
         swingTimer = swingDuration;
+        Attacked?.Invoke(this);
 
         float damage = s.attackDamage + stats.GetEffectTotal(ItemEffect.AttackDamage);
         Vector3 center = transform.position + controller.Facing * s.attackReach;
@@ -86,10 +95,10 @@ public class LutinAttack : MonoBehaviour
     // Visuel provisoire : l'épée balaie de gauche à droite.
     void UpdateSwingVisual()
     {
-        if (sword == null) return;
+        if (swingTimer > 0f) swingTimer -= Time.deltaTime;
+        if (sword == null || !ProceduralVisuals) return;
         if (swingTimer > 0f)
         {
-            swingTimer -= Time.deltaTime;
             float t = 1f - Mathf.Clamp01(swingTimer / swingDuration);
             sword.localRotation = Quaternion.Euler(0f, Mathf.Lerp(-70f, 70f, t), 0f);
         }
