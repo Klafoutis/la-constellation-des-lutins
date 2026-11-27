@@ -27,12 +27,6 @@ public class ObjetTest : MonoBehaviour, IInteractable
         item.effect = effect;
         item.effectValue = effectValue;
 
-        if (!player.CanCarry(item))
-        {
-            Debug.Log($"P{player.PlayerIndex} ne peut pas porter {displayName} : poids maximum atteint");
-            return;
-        }
-
         player.AddItem(item);
         Debug.Log($"P{player.PlayerIndex} prend {displayName} (+{weight}) : poids {player.TotalWeight}, palier {player.Tier}");
         SetVisible(false);

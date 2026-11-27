@@ -1,0 +1,45 @@
+using UnityEngine;
+
+// Projectile des ennemis à distance : vole en ligne droite, blesse le premier lutin touché
+// (sauf pendant les frames d'invincibilité de l'esquive) et disparaît contre un mur.
+public class Projectile : MonoBehaviour
+{
+    [SerializeField] float rayon = 0.25f;
+    [SerializeField] float dureeDeVie = 4f;
+
+    Vector3 vitesse;
+    float degats;
+
+    public void Lancer(Vector3 vitesseInitiale, float degatsInfliges)
+    {
+        vitesse = vitesseInitiale;
+        degats = degatsInfliges;
+        Destroy(gameObject, dureeDeVie);
+    }
+
+    void Update()
+    {
+        Vector3 pas = vitesse * Time.deltaTime;
+        float distance = pas.magnitude;
+        if (distance <= 0f) return;
+
+        // Lancer de sphère sur le trajet de cette image : rien ne passe à travers, même à grande vitesse.
+        if (Physics.SphereCast(transform.position, rayon, pas / distance, out var hit, distance, ~0, QueryTriggerInteraction.Ignore))
+        {
+            var lutin = hit.collider.GetComponentInParent<PlayerStats>();
+            if (lutin != null)
+            {
+                if (lutin.IsInvincible) { transform.position += pas; return; } // esquivé : il passe à travers
+                lutin.TakeDamage(degats);
+                Destroy(gameObject);
+                return;
+            }
+            if (hit.collider.GetComponentInParent<Ennemi>() == null) // ne s'arrête pas sur les autres ennemis
+            {
+                Destroy(gameObject);
+                return;
+            }
+        }
+        transform.position += pas;
+    }
+}
