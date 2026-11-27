@@ -2,7 +2,8 @@ using System;
 using UnityEngine;
 
 // Endroits du lutin où un objet porté peut se voir.
-public enum Emplacement { Dos, CeintureGauche, CeintureDroite, Tete, Epaule }
+// (Ajouter les nouveaux emplacements à la fin : les assets stockent le numéro.)
+public enum Emplacement { Dos, CeintureGauche, CeintureDroite, Tete, Epaule, Pieds, Cou, Poignet, Visage }
 
 // Associe chaque objet (ItemData de Dev B) au petit modèle qui se voit sur le lutin.
 // Rempli par la créa ou les devs, sans toucher au code ni à ItemData.

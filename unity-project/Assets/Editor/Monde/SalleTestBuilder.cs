@@ -452,11 +452,24 @@ public static class SalleTestBuilder
         zone.center = new Vector3(0f, 0.6f, 0f);
         zone.size = new Vector3(2.8f, 1.2f, 1.6f);
         var etalage = etalageT.gameObject.AddComponent<Etalage>();
+        stock = StockEtalage(stock);
         var so = new SerializedObject(etalage);
         var liste = so.FindProperty("stock");
         liste.arraySize = stock.Length;
         for (int i = 0; i < stock.Length; i++) liste.GetArrayElementAtIndex(i).objectReferenceValue = stock[i];
         so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // Stock de l'étalage : les objets bonus non consommables de la table de tirage
+    // (Assets/Data/Bonus/TableDeBonus.asset). Si la table est introuvable ou vide : les objets de test.
+    static ItemData[] StockEtalage(ItemData[] secours)
+    {
+        var table = AssetDatabase.LoadAssetAtPath<TableDeBonus>("Assets/Data/Bonus/TableDeBonus.asset");
+        if (table == null || table.objets == null) return secours;
+        var liste = new System.Collections.Generic.List<ItemData>();
+        foreach (var it in table.objets)
+            if (it != null && !it.consommable && !liste.Contains(it)) liste.Add(it);
+        return liste.Count > 0 ? liste.ToArray() : secours;
     }
 
     // Porte du boss : barrière rouge et panneau « Boss » au-dessus (provisoire, en attendant la créa).

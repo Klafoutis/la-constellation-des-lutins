@@ -1,32 +1,66 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Bouton d'attaque (T17) : coup d'épée au corps à corps devant le lutin.
+// Bouton d'attaque (T17) : combo de 3 coups d'épée, repris du prototype ExemplePF.
+// - Ciblage automatique : le lutin vise toujours l'ennemi réveillé le plus proche (un losange tourne
+//   au-dessus de lui) et le regarde en se déplaçant (pas chassés).
+// - Chaque coup : préparation → coup (petit élan vers la cible, touche) → récupération.
+//   Ré-appuyer pendant le coup enchaîne le suivant ; le 3e coup est plus fort et plus long.
+// - L'esquive peut annuler la fin d'un coup (récupération).
+// - Coup qui touche : petit arrêt sur image (hit-stop) et tremblement de la caméra.
 // Le même bouton sert à interagir : si un objet interactif est à portée et que l'interaction
 // est possible, on interagit ; sinon on attaque.
 [RequireComponent(typeof(PlayerStats), typeof(LutinInput), typeof(LutinController))]
 public class LutinAttack : MonoBehaviour
 {
+    enum Phase { Aucune, Preparation, Coup, Recuperation }
+
     [Tooltip("Épée (enfant) : pivote pendant le coup")]
     [SerializeField] Transform sword;
-    [SerializeField] float swingDuration = 0.15f;
     [Tooltip("Couches touchées par l'épée et la détection d'interaction")]
     [SerializeField] LayerMask hitLayers = ~0;
 
     PlayerStats stats;
     LutinInput input;
     LutinController controller;
-    float nextAttackTime;
-    float swingTimer;
+
+    Phase phase;
+    float timer;
+    int combo;               // 0, 1, 2 : rang du coup dans l'enchaînement
+    float comboWindowUntil;
+    bool buffered;
+    Transform marker;
 
     static readonly Collider[] hits = new Collider[32];
     readonly HashSet<IDamageable> alreadyHit = new HashSet<IDamageable>();
+    static readonly Quaternion swordRest = Quaternion.Euler(55f, 15f, 0f);
 
-    public bool IsAttacking => swingTimer > 0f;
+    public bool IsAttacking => phase != Phase.Aucune;
+    // L'esquive est permise hors attaque, ou pendant la récupération d'un coup.
+    public bool CanDodge => phase == Phase.Aucune || phase == Phase.Recuperation;
+    public int Combo => combo;
+    // Ennemi visé automatiquement (le plus proche), ou null.
+    public Ennemi Target { get; private set; }
 
     // Pour l'animation et les sons : un coup d'épée part / le lutin interagit avec un objet.
     public event System.Action<LutinAttack> Attacked;
     public event System.Action<LutinAttack> Interacted;
+    // Un coup d'épée touche une cible (effets des objets : brûlure, gel, magie astrale…).
+    public event System.Action<LutinAttack, IDamageable, Collider> HitLanded;
+
+    public PlayerStats Stats => stats;
+    public Transform Sword => sword;
+
+    // Portée réelle, objets compris (huile de girafe, champignon du bras).
+    public float Reach => (stats != null ? stats.Settings : LutinSettings.Default).attackReach + RangeBonus;
+    public float Radius => (stats != null ? stats.Settings : LutinSettings.Default).attackRadius + RangeBonus * 0.5f;
+    float RangeBonus => stats != null ? Mathf.Max(0f, stats.GetEffectTotal(ItemEffect.AttackRange)) : 0f;
+
+    // Négatif possible (champignon du bras) : au pire 4 fois plus lent.
+    float SpeedFactor => 1f + Mathf.Max(-0.75f, stats.GetEffectTotal(ItemEffect.AttackSpeed));
+    float Windup => stats.Settings.attackWindup / SpeedFactor;
+    float Active => stats.Settings.attackActive / SpeedFactor;
+    float Recovery => (combo == 2 ? stats.Settings.attackRecoveryFinisher : stats.Settings.attackRecovery) / SpeedFactor;
 
     // Balayage de l'épée fait par le code. LutinAnimator le coupe quand de vraies animations sont branchées.
     public bool ProceduralVisuals { get; set; } = true;
@@ -36,19 +70,94 @@ public class LutinAttack : MonoBehaviour
         stats = GetComponent<PlayerStats>();
         input = GetComponent<LutinInput>();
         controller = GetComponent<LutinController>();
+        if (sword != null) sword.localRotation = swordRest;
     }
+
+    void OnEnable() => stats.Died += OnDied;
+    void OnDisable() => stats.Died -= OnDied;
+
+    void OnDestroy()
+    {
+        if (marker != null) Destroy(marker.gameObject);
+    }
+
+    void OnDied(PlayerStats _) => Cancel();
 
     void Update()
     {
-        UpdateSwingVisual();
+        if (stats.IsDead || Time.deltaTime <= 0f) return;
+        UpdateTarget();
 
-        if (!input.AttackPressed || stats.IsDead || controller.IsDodging) return;
+        if (phase != Phase.Aucune)
+        {
+            UpdateAttack();
+            return;
+        }
 
+        if (!input.AttackPressed || controller.IsDodging) return;
         if (TryInteract()) return;
-
-        if (Time.time >= nextAttackTime)
-            Attack();
+        StartAttack();
     }
+
+    // ---------- Ciblage automatique ----------
+
+    // Ennemi réveillé le plus proche, sans changer de cible pour un écart minime (hystérésis d'1 unité).
+    void UpdateTarget()
+    {
+        float maxDist = stats.Settings.autoTargetRange + RangeBonus;
+        Ennemi best = null;
+        float bestDist = float.MaxValue, currentDist = float.MaxValue;
+        foreach (var e in Ennemi.Tous)
+        {
+            if (e == null || e.EstMort || !e.EstReveille) continue; // pas de cible à travers les murs d'une salle voisine
+            Vector3 d = e.transform.position - transform.position;
+            d.y = 0f;
+            float dist = d.magnitude - e.Rayon;
+            if (dist > maxDist) continue;
+            if (e == Target) currentDist = dist;
+            if (dist < bestDist) { bestDist = dist; best = e; }
+        }
+        if (Target != null && currentDist < float.MaxValue && best != Target && bestDist > currentDist - 1f) return;
+        Target = best;
+    }
+
+    // Direction vers la cible (à plat), ou zéro.
+    public Vector3 DirectionToTarget()
+    {
+        if (Target == null) return Vector3.zero;
+        Vector3 d = Target.transform.position - transform.position;
+        d.y = 0f;
+        return d.sqrMagnitude > 0.01f ? d.normalized : Vector3.zero;
+    }
+
+    void LateUpdate()
+    {
+        bool show = Target != null && !Target.EstMort && !stats.IsDead;
+        if (marker == null)
+        {
+            if (!show) return;
+            marker = CreateMarker();
+        }
+        if (show != marker.gameObject.activeSelf) marker.gameObject.SetActive(show);
+        if (!show) return;
+        float bob = Mathf.Sin(Time.unscaledTime * 5f) * 0.1f;
+        marker.position = Target.transform.position + Vector3.up * (Target.Hauteur + 0.55f + bob + (stats.PlayerIndex - 1) * 0.45f);
+        marker.rotation = Quaternion.Euler(45f, Time.unscaledTime * 180f, 45f);
+    }
+
+    Transform CreateMarker()
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = "Cible P" + stats.PlayerIndex;
+        Destroy(go.GetComponent<Collider>());
+        go.transform.localScale = Vector3.one * 0.25f;
+        var r = go.GetComponent<Renderer>();
+        r.material.color = stats.PlayerIndex == 1 ? new Color(0.95f, 0.6f, 0.45f) : new Color(0.45f, 0.75f, 0.9f);
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return go.transform;
+    }
+
+    // ---------- Interaction ----------
 
     bool TryInteract()
     {
@@ -71,41 +180,122 @@ public class LutinAttack : MonoBehaviour
         return true;
     }
 
-    void Attack()
+    // ---------- Combo ----------
+
+    void StartAttack()
     {
-        var s = stats.Settings;
-        float speedBonus = Mathf.Max(0f, stats.GetEffectTotal(ItemEffect.AttackSpeed));
-        nextAttackTime = Time.time + s.attackCooldown / (1f + speedBonus);
-        swingTimer = swingDuration;
-        Attacked?.Invoke(this);
-
-        float damage = s.attackDamage + stats.GetEffectTotal(ItemEffect.AttackDamage);
-        Vector3 center = transform.position + controller.Facing * s.attackReach;
-        int count = Physics.OverlapSphereNonAlloc(center, s.attackRadius, hits, hitLayers, QueryTriggerInteraction.Collide);
-
+        combo = Time.time < comboWindowUntil ? (combo + 1) % 3 : 0;
+        phase = Phase.Preparation;
+        timer = 0f;
+        buffered = false;
         alreadyHit.Clear();
-        for (int i = 0; i < count; i++)
+
+        // On frappe toujours vers la cible ; sans cible, vers le joystick ou devant soi.
+        UpdateTarget();
+        Vector3 dir = DirectionToTarget();
+        controller.FaceNow(dir != Vector3.zero ? dir : controller.MoveDirection);
+        Attacked?.Invoke(this);
+    }
+
+    void UpdateAttack()
+    {
+        float before = timer;
+        timer += Time.deltaTime;
+        float w = Windup, a = Active, r = Recovery;
+
+        if (timer > w * 0.5f && input.AttackPressed) buffered = true;
+
+        // Le coup touche pendant toute la phase active ; si une image très longue la saute, il touche quand même une fois.
+        bool overlapsActive = before < w + a && timer >= w;
+        if (timer < w) phase = Phase.Preparation;
+        else if (timer < w + a) phase = Phase.Coup;
+        else phase = Phase.Recuperation;
+        if (overlapsActive) DoHit();
+
+        UpdateSwingVisual(w, a);
+
+        if (timer >= w + a + r)
         {
-            var target = hits[i].GetComponentInParent<IDamageable>();
-            if (target == null || !alreadyHit.Add(target)) continue; // un seul coup par cible
-            target.TakeHit(damage, stats);
+            comboWindowUntil = Time.time + stats.Settings.comboWindow;
+            if (buffered && combo < 2) StartAttack();
+            else
+            {
+                if (combo == 2) comboWindowUntil = 0f;
+                EndAttack();
+            }
         }
     }
 
-    // Visuel provisoire : l'épée balaie de gauche à droite.
-    void UpdateSwingVisual()
+    // Vitesse ajoutée par le coup (petit élan vers l'avant pendant la frappe), lue par LutinController.
+    public Vector3 LungeVelocity
     {
-        if (swingTimer > 0f) swingTimer -= Time.deltaTime;
+        get
+        {
+            if (phase != Phase.Coup) return Vector3.zero;
+            float lunge = stats.Settings.attackLunge * (combo == 2 ? 1.5f : 1f);
+            if (Target != null)
+            {
+                // Pas d'élan si l'ennemi est déjà à portée : on ne lui rentre pas dedans.
+                Vector3 d = Target.transform.position - transform.position;
+                d.y = 0f;
+                float gap = d.magnitude - Target.Rayon;
+                lunge *= Mathf.Clamp01((gap - 0.8f) / 1.2f);
+            }
+            return controller.Facing * lunge;
+        }
+    }
+
+    void DoHit()
+    {
+        var s = stats.Settings;
+        float damage = (s.attackDamage + stats.GetEffectTotal(ItemEffect.AttackDamage)) * (combo == 2 ? s.finisherMultiplier : 1f);
+        // Zone touchée à mi-hauteur du lutin, devant lui (comme dans ExemplePF).
+        Vector3 center = transform.position + Vector3.up * 0.6f + controller.Facing * Reach;
+        int count = Physics.OverlapSphereNonAlloc(center, Radius, hits, hitLayers, QueryTriggerInteraction.Collide);
+
+        bool any = false;
+        for (int i = 0; i < count; i++)
+        {
+            var target = hits[i].GetComponentInParent<IDamageable>();
+            if (target == null || !alreadyHit.Add(target)) continue; // un seul coup par cible et par coup
+            if (target is Ennemi e && e.EstMort) continue;
+            target.TakeHit(damage, stats);
+            if (target is Ennemi touche) touche.Repousser(transform.position);
+            HitLanded?.Invoke(this, target, hits[i]);
+            any = true;
+        }
+        if (any)
+        {
+            HitStop.Declencher(combo == 2 ? 0.08f : 0.045f);
+            LutinCamera.Shake(combo == 2 ? 0.35f : 0.18f);
+        }
+    }
+
+    // L'esquive (ou la mort) interrompt le coup.
+    public void Cancel()
+    {
+        if (phase == Phase.Aucune) return;
+        EndAttack();
+    }
+
+    void EndAttack()
+    {
+        phase = Phase.Aucune;
+        timer = 0f;
+        if (sword != null && ProceduralVisuals) sword.localRotation = swordRest;
+    }
+
+    // Visuel provisoire : l'épée balaie, alternativement de droite à gauche puis de gauche à droite ;
+    // le 3e coup part de plus haut.
+    void UpdateSwingVisual(float w, float a)
+    {
         if (sword == null || !ProceduralVisuals) return;
-        if (swingTimer > 0f)
-        {
-            float t = 1f - Mathf.Clamp01(swingTimer / swingDuration);
-            sword.localRotation = Quaternion.Euler(0f, Mathf.Lerp(-70f, 70f, t), 0f);
-        }
-        else
-        {
-            sword.localRotation = Quaternion.identity;
-        }
+        if (phase == Phase.Recuperation) return; // l'épée reste en fin de balayage
+        float swing = Mathf.Clamp01(timer / (w + a));
+        swing = 1f - (1f - swing) * (1f - swing);
+        float from = combo == 1 ? -85f : 85f;
+        if (combo == 2) from = 110f;
+        sword.localRotation = Quaternion.Euler(combo == 2 ? 20f : 0f, Mathf.Lerp(from, -from, swing), 0f);
     }
 
     void OnDrawGizmosSelected()
@@ -113,7 +303,7 @@ public class LutinAttack : MonoBehaviour
         var s = stats != null ? stats.Settings : LutinSettings.Default;
         Vector3 forward = controller != null ? controller.Facing : transform.forward;
         Gizmos.color = Color.red;
-        Gizmos.DrawWireSphere(transform.position + forward * s.attackReach, s.attackRadius);
+        Gizmos.DrawWireSphere(transform.position + forward * (stats != null ? Reach : s.attackReach), stats != null ? Radius : s.attackRadius);
         Gizmos.color = Color.cyan;
         Gizmos.DrawWireSphere(transform.position, s.interactRadius);
     }

@@ -20,7 +20,7 @@ public class EnnemiCorpsACorps : Ennemi
         for (int i = 0; i < n; i++)
         {
             var lutin = touches[i].GetComponentInParent<PlayerStats>();
-            if (lutin != null && dejaTouches.Add(lutin)) lutin.TakeDamage(Degats); // ignoré pendant l'esquive
+            if (lutin != null && dejaTouches.Add(lutin)) lutin.TakeDamage(Degats, transform.position); // ignoré pendant l'esquive
         }
     }
 
