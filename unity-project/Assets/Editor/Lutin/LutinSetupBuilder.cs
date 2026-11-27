@@ -38,6 +38,19 @@ public static class LutinSetupBuilder
         return settings;
     }
 
+    const string CataloguePath = "Assets/Settings/CatalogueObjetsVisibles.asset";
+
+    // Catalogue des objets visibles : créé vide une seule fois, puis rempli à la main (jamais écrasé).
+    static CatalogueObjetsVisibles GetOrCreateCatalogue()
+    {
+        var cat = AssetDatabase.LoadAssetAtPath<CatalogueObjetsVisibles>(CataloguePath);
+        if (cat != null) return cat;
+        EnsureFolder("Assets/Settings");
+        cat = ScriptableObject.CreateInstance<CatalogueObjetsVisibles>();
+        AssetDatabase.CreateAsset(cat, CataloguePath);
+        return cat;
+    }
+
     static GameObject BuildPrefab()
     {
         EnsureFolder("Assets/Prefabs");
@@ -79,6 +92,38 @@ public static class LutinSetupBuilder
         SetField(controller, "visual", visual);
         SetField(attack, "sword", swordPivot);
         SetField(sac, "backpack", backpack.transform);
+
+        // Emplacements des objets visibles, dans l'ordre où ils se remplissent.
+        var objets = root.AddComponent<LutinObjetsVisibles>();
+        SetField(objets, "catalogue", GetOrCreateCatalogue());
+
+        // Sommet du sac : enfant du sac, il monte quand le sac grossit. Les objets en trop s'y empilent.
+        // Le sac provisoire est un cube de 1 mis à l'échelle : son sommet est à 0,5 en local.
+        var sommet = new GameObject("SommetDuSac").transform;
+        sommet.SetParent(backpack.transform, false);
+        sommet.localPosition = new Vector3(0f, 0.5f, 0f);
+        SetField(objets, "sommetDuSac", sommet);
+        var emplacements = new (Emplacement e, Vector3 pos)[]
+        {
+            (Emplacement.CeintureGauche, new Vector3(-0.37f, -0.1f, 0.05f)),
+            (Emplacement.CeintureDroite, new Vector3(0.37f, -0.1f, -0.15f)),
+            (Emplacement.Epaule, new Vector3(-0.3f, 0.35f, 0f)),
+            (Emplacement.Tete, new Vector3(0f, 0.68f, 0f)),
+            (Emplacement.Dos, new Vector3(0f, -0.3f, -0.4f)), // sous le sac, qui grossit
+        };
+        var so = new SerializedObject(objets);
+        var points = so.FindProperty("points");
+        points.arraySize = emplacements.Length;
+        for (int i = 0; i < emplacements.Length; i++)
+        {
+            var ancre = new GameObject("Emplacement_" + emplacements[i].e).transform;
+            ancre.SetParent(visual, false);
+            ancre.localPosition = emplacements[i].pos;
+            var p = points.GetArrayElementAtIndex(i);
+            p.FindPropertyRelative("emplacement").enumValueIndex = (int)emplacements[i].e;
+            p.FindPropertyRelative("ancre").objectReferenceValue = ancre;
+        }
+        so.ApplyModifiedPropertiesWithoutUndo();
 
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
         Object.DestroyImmediate(root);
