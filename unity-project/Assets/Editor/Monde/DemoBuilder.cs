@@ -3,8 +3,9 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 // Construit la scène de démo Demo_Etage1 (éléments repris d'ExemplePF) à partir de Test_Salle :
-// coffres en fin de salle, marchand dans le cul-de-sac de la salle 4, boss et étoile dans la salle 5,
-// écran titre / HUD / fin de partie. Prefabs provisoires (primitives, shader Standard).
+// coffres en fin de salle, boss à 3 attaques dans chaque salle du boss, écran titre / HUD / fin de partie.
+// Le marchand, l'étoile au mur et l'escalier viennent de Test_Salle (SalleTestBuilder).
+// Prefabs provisoires (primitives, shader Standard).
 // Menu : Monde > Construire la démo (étage 1). Relançable.
 public static class DemoBuilder
 {
@@ -14,20 +15,16 @@ public static class DemoBuilder
     [MenuItem("Monde/Construire la démo (étage 1)")]
     public static void Construire()
     {
-        // Scène de base : Test_Salle (5 salles, portes, ennemis, lutins), construite par SalleTestBuilder.
+        // Scène de base : Test_Salle (3 étages, portes, ennemis, marchand, étoile, lutins), construite par SalleTestBuilder.
         if (AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/Test_Salle.unity") == null) SalleTestBuilder.BuildAll();
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
         var coffre = PrefabCoffre();
-        var marchand = PrefabMarchand();
-        var etoile = PrefabEtoile();
         var boss = PrefabBoss();
 
         var scene = EditorSceneManager.OpenScene("Assets/Scenes/Test_Salle.unity", OpenSceneMode.Single);
         // NewScene/OpenScene peuvent décharger les prefabs : on les recharge.
         coffre = AssetDatabase.LoadAssetAtPath<GameObject>(Dossier + "/Coffre.prefab");
-        marchand = AssetDatabase.LoadAssetAtPath<GameObject>(Dossier + "/Marchand.prefab");
-        etoile = AssetDatabase.LoadAssetAtPath<GameObject>(Dossier + "/Etoile.prefab");
         boss = AssetDatabase.LoadAssetAtPath<GameObject>(Dossier + "/Boss.prefab");
 
         // Outils de test et objets de test retirés : les objets viennent des coffres.
@@ -39,32 +36,21 @@ public static class DemoBuilder
         var salles = Object.FindObjectsByType<Salle>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var s in salles)
         {
-            if (s.name.StartsWith("Salle 5"))
+            if (s.name.StartsWith("Salle du boss"))
             {
-                // Salle du boss : les ennemis de base laissent la place au gardien.
+                // Le boss provisoire de Test_Salle laisse la place au gardien à 3 attaques.
+                // L'étoile au mur et l'escalier sont déjà posés par SalleTestBuilder.
                 var ennemis = s.transform.Find("Ennemis");
+                if (ennemis == null) continue;
                 for (int i = ennemis.childCount - 1; i >= 0; i--) Object.DestroyImmediate(ennemis.GetChild(i).gameObject);
                 var b = (GameObject)PrefabUtility.InstantiatePrefab(boss, ennemis);
                 b.transform.localPosition = new Vector3(0f, 0f, 2.5f);
                 b.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-
-                var e = (GameObject)PrefabUtility.InstantiatePrefab(etoile, s.transform);
-                e.transform.localPosition = new Vector3(0f, 2.4f, 5.6f); // accrochée au mur du fond
-                Champ(b.GetComponent<Boss>(), "etoile", e.GetComponent<Etoile>());
-                var so = new SerializedObject(b.GetComponent<Boss>());
-                so.FindProperty("pointEtoile").vector3Value = s.transform.position + new Vector3(0f, 1f, 0f);
-                so.ApplyModifiedPropertiesWithoutUndo();
-                PrefabUtility.RecordPrefabInstancePropertyModifications(b.GetComponent<Boss>());
                 continue;
             }
 
-            if (s.name.StartsWith("Salle 4"))
-            {
-                // Le marchand attend dans le cul-de-sac, juste avant la salle du boss.
-                var m = (GameObject)PrefabUtility.InstantiatePrefab(marchand, s.transform);
-                m.transform.localPosition = new Vector3(3.8f, 0f, -3.8f);
-                m.transform.localRotation = Quaternion.Euler(0f, 225f, 0f);
-            }
+            // Le marchand et son étalage sont posés par SalleTestBuilder : pas de coffre chez lui.
+            if (s.name.StartsWith("Salle du marchand")) continue;
 
             // Un coffre sort au milieu de la salle quand elle est terminée.
             Champ(s, "coffreEnFin", coffre.GetComponent<Coffre>());
@@ -98,45 +84,6 @@ public static class DemoBuilder
         Champ(c, "table", Trouver<TableDeBonus>());
         Champ(c, "objetAuSol", AssetDatabase.LoadAssetAtPath<GameObject>(Dossier + "/ObjetAuSol.prefab").GetComponent<ObjetAuSol>());
         return Sauver(root, "Coffre");
-    }
-
-    static GameObject PrefabMarchand()
-    {
-        var root = new GameObject("Marchand");
-        var corps = Primitive(PrimitiveType.Capsule, "Corps", root.transform, new Vector3(0f, 0.75f, 0f), new Vector3(0.8f, 0.75f, 0.8f), true);
-        Teinte(corps, new Color(0.35f, 0.3f, 0.6f));
-        var chapeau = Primitive(PrimitiveType.Cylinder, "Chapeau", root.transform, new Vector3(0f, 1.6f, 0f), new Vector3(0.9f, 0.05f, 0.9f));
-        Teinte(chapeau, new Color(0.25f, 0.2f, 0.4f));
-        var pointe = Primitive(PrimitiveType.Cylinder, "Pointe", root.transform, new Vector3(0f, 1.85f, 0f), new Vector3(0.45f, 0.25f, 0.45f));
-        Teinte(pointe, new Color(0.25f, 0.2f, 0.4f));
-        var sac = Primitive(PrimitiveType.Sphere, "Sac", root.transform, new Vector3(0.5f, 0.4f, -0.3f), Vector3.one * 0.55f);
-        Teinte(sac, new Color(0.7f, 0.55f, 0.3f));
-        root.AddComponent<Marchand>();
-        return Sauver(root, "Marchand");
-    }
-
-    static GameObject PrefabEtoile()
-    {
-        var root = new GameObject("Etoile");
-        var pivot = new GameObject("Pivot").transform;
-        pivot.SetParent(root.transform, false);
-        var coeur = Primitive(PrimitiveType.Sphere, "Coeur", pivot, Vector3.zero, Vector3.one * 0.45f);
-        Teinte(coeur, new Color(1f, 0.9f, 0.4f));
-        for (int i = 0; i < 5; i++) // cinq branches
-        {
-            var b = Primitive(PrimitiveType.Cube, "Branche " + i, pivot, Vector3.zero, new Vector3(0.22f, 0.55f, 0.12f));
-            b.transform.localRotation = Quaternion.Euler(0f, 0f, i * 72f);
-            b.transform.localPosition = b.transform.localRotation * Vector3.up * 0.38f;
-            Teinte(b, new Color(1f, 0.85f, 0.3f));
-        }
-        var lumiere = new GameObject("Lumiere").AddComponent<Light>();
-        lumiere.transform.SetParent(root.transform, false);
-        lumiere.color = new Color(1f, 0.9f, 0.5f);
-        lumiere.range = 5f;
-        lumiere.intensity = 2f;
-        var e = root.AddComponent<Etoile>();
-        Champ(e, "pivot", pivot);
-        return Sauver(root, "Etoile");
     }
 
     static GameObject PrefabBoss()

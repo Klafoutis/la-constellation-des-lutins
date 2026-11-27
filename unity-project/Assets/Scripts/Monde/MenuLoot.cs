@@ -116,7 +116,7 @@ public class MenuLoot : MonoBehaviour
         }
     }
 
-    static string Capacite(ItemData item)
+    public static string Capacite(ItemData item)
     {
         if (!string.IsNullOrEmpty(item.description)) return item.description;
         var parties = new System.Collections.Generic.List<string>();
@@ -156,7 +156,7 @@ public class MenuLoot : MonoBehaviour
         }
     }
 
-    static string NomPalier(WeightTier t) =>
+    public static string NomPalier(WeightTier t) =>
         t == WeightTier.Lourd ? "lourd" : t == WeightTier.Normal ? "normal" : "léger";
 
     // ---------- Construction de l'interface ----------

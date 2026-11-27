@@ -25,6 +25,7 @@ public static class SalleTestBuilder
         var distance = PrefabDistance(projectile);
         var objetPrefab = PrefabObjetAuSol();
         var objets = ObjetsDeTest();
+        boss = PrefabBossProvisoire();
         BuildScene(corps, distance, objetPrefab, objets);
         AssetDatabase.SaveAssets();
         Debug.Log("Monde : prefabs des ennemis et scène Test_Salle construits.");
@@ -60,6 +61,35 @@ public static class SalleTestBuilder
         Teinte(corps, couleur);
         Primitive(PrimitiveType.Cube, "Nez", root.transform, new Vector3(0f, 1.05f, 0.4f), new Vector3(0.2f, 0.2f, 0.2f));
         return root;
+    }
+
+    static GameObject boss;
+
+    // BOSS PROVISOIRE de l'étage 1 : un gros ennemi corps à corps, lent, avec beaucoup de vie.
+    // Les vraies attaques de l'ogre sont à décider avec l'équipe ; ce prefab sera remplacé.
+    static GameObject PrefabBossProvisoire()
+    {
+        var root = new GameObject("Boss_Etage1_Provisoire");
+        var cc = root.AddComponent<CharacterController>();
+        cc.height = 2.6f;
+        cc.radius = 0.8f;
+        cc.center = new Vector3(0f, 1.3f, 0f);
+        cc.stepOffset = 0.3f;
+        var corps = Primitive(PrimitiveType.Capsule, "Corps", root.transform, new Vector3(0f, 1.3f, 0f), new Vector3(1.6f, 1.3f, 1.6f));
+        Teinte(corps, new Color(0.35f, 0.5f, 0.25f));
+        Primitive(PrimitiveType.Cube, "Nez", root.transform, new Vector3(0f, 2f, 0.8f), new Vector3(0.35f, 0.35f, 0.35f));
+        var e = root.AddComponent<EnnemiCorpsACorps>();
+        Champ(e, "rendu", corps.GetComponent<Renderer>());
+        Champ(e, "vieMax", 300f);
+        Champ(e, "degats", 20f);
+        Champ(e, "vitesse", 1.6f);
+        Champ(e, "portee", 2.4f);
+        Champ(e, "rayonCoup", 1.6f);
+        Champ(e, "dureePreparation", 0.9f);
+        Champ(e, "dureeRecuperation", 1.2f);
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, Dossier + "/Boss_Etage1_Provisoire.prefab");
+        Object.DestroyImmediate(root);
+        return prefab;
     }
 
     static GameObject PrefabCorpsACorps()
@@ -128,6 +158,10 @@ public static class SalleTestBuilder
             Objet(dossierObjets, "test_lame_affutee", "Lame affûtée", 3f, ItemEffect.AttackDamage, 10f),
             Objet(dossierObjets, "test_plume_de_vent", "Plume de vent", 1f, ItemEffect.AttackSpeed, 0.2f),
             Objet(dossierObjets, "test_bouclier_de_pierre", "Bouclier de pierre", 5f, ItemEffect.MaxHealth, 40f),
+            // Objets vendus seulement par le marchand
+            Objet(dossierObjets, "test_cape_legere", "Cape légère", 1f, ItemEffect.MaxHealth, 10f),
+            Objet(dossierObjets, "test_marteau_de_fer", "Marteau de fer", 4f, ItemEffect.AttackDamage, 15f),
+            Objet(dossierObjets, "test_gemme_rapide", "Gemme rapide", 2f, ItemEffect.AttackSpeed, 0.3f),
         };
     }
 
@@ -156,6 +190,72 @@ public static class SalleTestBuilder
 
     // ---------- Scène ----------
 
+    // Description d'un étage : plan en cases de salle, portes, et contenu de chaque salle.
+    // Les ennemis des étages 2 et 3 sont PROVISOIRES (mêmes types que l'étage 1, plus nombreux et plus durs) :
+    // le bestiaire de chaque étage reste à décider avec l'équipe, comme les boss.
+    class PlanEtage
+    {
+        public int numero;
+        public float difficulte;
+        public Vector2Int[] cases;   // case de chaque salle (x vers la droite de l'écran, z vers le haut)
+        public string[] noms;
+        public (int, int)[] liens;   // salles reliées par une porte
+        public int iBoss, iMarchand;
+        public int[] corps, distance; // nombre d'ennemis de chaque type, par salle
+        public int[] objet;          // objet posé dans la salle (index dans les objets de test, -1 = aucun)
+    }
+
+    // Étage 1 :            Boss
+    //                        |
+    //                     Salle 5 ── Marchand
+    //                        |
+    //  Salle 3 ── Salle 4 (cul-de-sac)        (Salle 3 en (0,1), Salle 4 en (1,1))
+    //     |
+    //  Salle 1 ── Salle 2 (cul-de-sac)
+    //     |
+    //   Départ
+    static PlanEtage PlanEtage1() => new PlanEtage
+    {
+        numero = 1, difficulte = 1f,
+        cases = new[] { V(0, 0), V(1, 0), V(0, 1), V(1, 1), V(0, 2), V(0, 3), V(1, 2) },
+        noms = new[] { "Salle 1", "Salle 2 (cul-de-sac)", "Salle 3", "Salle 4 (cul-de-sac)", "Salle 5", "Salle du boss", "Salle du marchand" },
+        liens = new[] { (0, 1), (0, 2), (2, 3), (2, 4), (4, 5), (4, 6) },
+        iBoss = 5, iMarchand = 6,
+        corps = new[] { 2, 1, 2, 0, 1, 0, 0 },
+        distance = new[] { 0, 1, 1, 2, 2, 0, 0 },
+        objet = new[] { 1, 4, 2, 3, -1, -1, -1 },
+    };
+
+    // Étage 2 : Départ → Salle 1 → Salle 2, qui mène au cul-de-sac (Salle 3, à droite) ou à la Salle 4 (en haut).
+    //           Salle 4 → Marchand (à gauche) ou Salle 5 (en haut) → Boss.
+    static PlanEtage PlanEtage2() => new PlanEtage
+    {
+        numero = 2, difficulte = 1.3f,
+        cases = new[] { V(0, 0), V(1, 0), V(2, 0), V(1, 1), V(1, 2), V(1, 3), V(0, 1) },
+        noms = new[] { "Salle 1", "Salle 2", "Salle 3 (cul-de-sac)", "Salle 4", "Salle 5", "Salle du boss", "Salle du marchand" },
+        liens = new[] { (0, 1), (1, 2), (1, 3), (3, 6), (3, 4), (4, 5) },
+        iBoss = 5, iMarchand = 6,
+        corps = new[] { 2, 2, 1, 2, 2, 0, 0 },
+        distance = new[] { 1, 1, 2, 1, 2, 0, 0 },
+        objet = new[] { -1, -1, 4, -1, -1, -1, -1 },
+    };
+
+    // Étage 3 : Départ → Salle 1 → Salle 2, qui mène au cul-de-sac (Salle 3, à gauche) ou à la Salle 4 (en haut).
+    //           Salle 4 → Marchand (à gauche) ou Salle 5 (à droite) → Boss. En haut de l'escalier : victoire.
+    static PlanEtage PlanEtage3() => new PlanEtage
+    {
+        numero = 3, difficulte = 1.6f,
+        cases = new[] { V(0, 0), V(0, 1), V(-1, 1), V(0, 2), V(1, 2), V(1, 3), V(-1, 2) },
+        noms = new[] { "Salle 1", "Salle 2", "Salle 3 (cul-de-sac)", "Salle 4", "Salle 5", "Salle du boss", "Salle du marchand" },
+        liens = new[] { (0, 1), (1, 2), (1, 3), (3, 4), (3, 6), (4, 5) },
+        iBoss = 5, iMarchand = 6,
+        corps = new[] { 2, 2, 2, 2, 3, 0, 0 },
+        distance = new[] { 1, 2, 2, 2, 2, 0, 0 },
+        objet = new[] { -1, -1, 1, -1, -1, -1, -1 },
+    };
+
+    static Vector2Int V(int x, int z) => new Vector2Int(x, z);
+
     static void BuildScene(GameObject corps, GameObject distance, GameObject objetPrefab, ItemData[] objets)
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -167,137 +267,36 @@ public static class SalleTestBuilder
 
         var cam = new GameObject("Main Camera");
         cam.tag = "MainCamera";
-        var c = cam.AddComponent<Camera>();
-        c.clearFlags = CameraClearFlags.SolidColor;
-        c.backgroundColor = new Color(0.08f, 0.09f, 0.2f);
+        var camera = cam.AddComponent<Camera>();
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color(0.08f, 0.09f, 0.2f);
         cam.AddComponent<AudioListener>();
         cam.AddComponent<LutinCamera>();
 
-        var niveau = new GameObject("Etage 1").transform;
+        // Les trois étages, côte à côte dans la scène (aucun chemin de l'un à l'autre, sauf l'escalier).
+        var plans = new[] { PlanEtage1(), PlanEtage2(), PlanEtage3() };
+        var etages = new Etage[plans.Length];
+        var sallesBoss = new Transform[plans.Length];
+        var toutesLesSalles = new System.Collections.Generic.List<Salle>();
+        for (int e = 0; e < plans.Length; e++)
+            etages[e] = ConstruireEtage(plans[e], new Vector3(e * 80f, 0f, 0f), corps, distance, objetPrefab, objets, toutesLesSalles, out sallesBoss[e]);
 
-        // Départ : une petite zone avant la première salle.
-        var depart = new GameObject("Depart").transform;
-        depart.SetParent(niveau, false);
-        depart.localPosition = new Vector3(0f, 0f, -Taille * 0.5f - 3f);
-        Sol(depart, new Vector3(6f, 0.2f, 6f));
-        MurDroit(depart, new Vector3(-3f, 0f, 0f), 6f, MurBas, true);   // gauche (côté caméra)
-        MurDroit(depart, new Vector3(3f, 0f, 0f), 6f, MurHaut, true);   // droite
-        MurDroit(depart, new Vector3(0f, 0f, -3f), 6f, MurBas, false);  // bas (côté caméra)
-        var spawn = new GameObject("PointDepart").transform;
-        spawn.SetParent(depart, false);
-        spawn.localPosition = new Vector3(0f, 0.1f, -1f);
-        // Un objet hors salle : il se ramasse tout de suite (pas de combat).
-        PoserObjet(objetPrefab, depart, new Vector3(1.8f, 0f, 0.5f), objets[0]);
-
-        niveau.gameObject.AddComponent<Etage>();
-
-        // Plan de l'étage, en cases de salle (x vers la droite de l'écran, z vers le haut) :
-        //   (0,2) Salle 5
-        //     |
-        //   (0,1) Salle 3 ── (1,1) Salle 4, cul-de-sac
-        //     |
-        //   (0,0) Salle 1 ── (1,0) Salle 2, cul-de-sac
-        //     |
-        //   Départ
-        // Dans les salles 1 et 3, le joueur a le choix entre deux portes.
-        var plan = new[] { new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(0, 2) };
-        string[] noms = { "Salle 1", "Salle 2 (cul-de-sac)", "Salle 3", "Salle 4 (cul-de-sac)", "Salle 5" };
-        var liens = new[] { (0, 1), (0, 2), (2, 3), (2, 4) };
-        int nombre = plan.Length;
-
-        var salles = new Salle[nombre];
-        var portes = new System.Collections.Generic.List<Porte>[nombre];
-        var transforms = new Transform[nombre];
-        for (int i = 0; i < nombre; i++)
+        // Escaliers : étage 1 → 2 → 3. En haut de l'escalier de l'étage 3 : RunWon (fin pour le pitch).
+        for (int e = 0; e < plans.Length; e++)
         {
-            portes[i] = new System.Collections.Generic.List<Porte>();
-            var t = new GameObject(noms[i]).transform;
-            t.SetParent(niveau, false);
-            t.localPosition = new Vector3(plan[i].x * Taille, 0f, plan[i].y * Taille);
-            Sol(t, new Vector3(Taille, 0.2f, Taille));
-            transforms[i] = t;
+            var sortie = Escalier(sallesBoss[e], e + 1 < plans.Length ? etages[e + 1] : null);
+            EtoileAuMur(sallesBoss[e], sortie);
         }
 
-        int Index(Vector2Int k) => System.Array.IndexOf(plan, k);
-        bool Relie(int a, int b) => System.Array.Exists(liens, l => (l.Item1 == a && l.Item2 == b) || (l.Item1 == b && l.Item2 == a));
-
-        // Murs : chaque mur entre deux salles n'est construit qu'une fois (par la salle de gauche ou du bas).
-        // Entre deux salles : mur bas, avec une porte si elles sont reliées. Bord de l'étage : mur bas du côté
-        // de la caméra (gauche, bas), mur haut de l'autre côté (droite, haut).
-        float h = Taille * 0.5f;
-        for (int i = 0; i < nombre; i++)
-        {
-            var t = transforms[i];
-            var cell = plan[i];
-
-            if (Index(cell + Vector2Int.left) < 0) MurDroit(t, new Vector3(-h, 0f, 0f), Taille, MurBas, true);
-            if (Index(cell + Vector2Int.down) < 0)
-            {
-                if (i == 0) portes[0].Add(MurAvecPorte(t, new Vector3(0f, 0f, -h), false, "Porte depart"));
-                else MurDroit(t, new Vector3(0f, 0f, -h), Taille, MurBas, false);
-            }
-
-            int droite = Index(cell + Vector2Int.right);
-            if (droite < 0) MurDroit(t, new Vector3(h, 0f, 0f), Taille, MurHaut, true);
-            else if (Relie(i, droite)) Partager(MurAvecPorte(t, new Vector3(h, 0f, 0f), true, "Porte vers " + noms[droite]), portes[i], portes[droite]);
-            else MurDroit(t, new Vector3(h, 0f, 0f), Taille, MurBas, true);
-
-            int haut = Index(cell + Vector2Int.up);
-            if (haut < 0) MurDroit(t, new Vector3(0f, 0f, h), Taille, MurHaut, false);
-            else if (Relie(i, haut)) Partager(MurAvecPorte(t, new Vector3(0f, 0f, h), false, "Porte vers " + noms[haut]), portes[i], portes[haut]);
-            else MurDroit(t, new Vector3(0f, 0f, h), Taille, MurBas, false);
-        }
-
-        // Ennemis et objets : les culs-de-sac coûtent un combat mais gardent un objet.
-        for (int i = 0; i < nombre; i++)
-        {
-            var t = transforms[i];
-            var ennemis = new GameObject("Ennemis").transform;
-            ennemis.SetParent(t, false);
-            switch (i)
-            {
-                case 0:
-                    Placer(corps, ennemis, new Vector3(-2f, 0f, 2f));
-                    Placer(corps, ennemis, new Vector3(2f, 0f, 2f));
-                    PoserObjet(objetPrefab, t, new Vector3(-3f, 0f, -3f), objets[1]);
-                    break;
-                case 1:
-                    Placer(corps, ennemis, new Vector3(0f, 0f, 1f));
-                    Placer(distance, ennemis, new Vector3(3f, 0f, 3f));
-                    PoserObjet(objetPrefab, t, new Vector3(3.5f, 0f, -3.5f), objets[4]);
-                    break;
-                case 2:
-                    Placer(corps, ennemis, new Vector3(-3f, 0f, 1f));
-                    Placer(corps, ennemis, new Vector3(3f, 0f, 1f));
-                    Placer(distance, ennemis, new Vector3(0f, 0f, 4f));
-                    PoserObjet(objetPrefab, t, new Vector3(-3.5f, 0f, -2f), objets[2]);
-                    break;
-                case 3:
-                    Placer(distance, ennemis, new Vector3(-3f, 0f, 3f));
-                    Placer(distance, ennemis, new Vector3(3f, 0f, 3f));
-                    PoserObjet(objetPrefab, t, new Vector3(3.5f, 0f, 3.5f), objets[3]);
-                    break;
-                default:
-                    Placer(corps, ennemis, new Vector3(0f, 0f, 1f));
-                    Placer(distance, ennemis, new Vector3(-4f, 0f, 4f));
-                    Placer(distance, ennemis, new Vector3(4f, 0f, 4f));
-                    break;
-            }
-
-            var salle = t.gameObject.AddComponent<Salle>();
-            var so = new SerializedObject(salle);
-            var lp = so.FindProperty("portes");
-            lp.arraySize = portes[i].Count;
-            for (int k = 0; k < portes[i].Count; k++) lp.GetArrayElementAtIndex(k).objectReferenceValue = portes[i][k];
-            so.ApplyModifiedPropertiesWithoutUndo();
-            salles[i] = salle;
-        }
+        // Un objet hors salle au départ de l'étage 1 : il se ramasse tout de suite (pas de combat).
+        var departEtage1 = etages[0].transform.Find("Depart");
+        PoserObjet(objetPrefab, departEtage1, new Vector3(1.8f, 0f, 0.5f), objets[0]);
 
         // Lutins (prefab et réglages de Dev A).
         var manager = new GameObject("LutinsManager").AddComponent<LutinsManager>();
         Champ(manager, "lutinPrefab", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Lutin/Lutin.prefab").GetComponent<PlayerStats>());
         Champ(manager, "settings", AssetDatabase.LoadAssetAtPath<LutinSettings>("Assets/Settings/LutinSettings.asset"));
-        Champ(manager, "spawnPoint", spawn);
+        Champ(manager, "spawnPoint", departEtage1.Find("PointDepart"));
         var mso = new SerializedObject(manager);
         var mats = mso.FindProperty("playerMaterials");
         mats.arraySize = 2;
@@ -311,11 +310,241 @@ public static class SalleTestBuilder
         var panneau = tests.AddComponent<SalleTestPanel>();
         var pso = new SerializedObject(panneau);
         var pl = pso.FindProperty("salles");
-        pl.arraySize = nombre;
-        for (int i = 0; i < nombre; i++) pl.GetArrayElementAtIndex(i).objectReferenceValue = salles[i];
+        pl.arraySize = toutesLesSalles.Count;
+        for (int i = 0; i < toutesLesSalles.Count; i++) pl.GetArrayElementAtIndex(i).objectReferenceValue = toutesLesSalles[i];
         pso.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
+    }
+
+    // Construit un étage complet : départ, salles, murs et portes, ennemis, objets, marchand, boss.
+    static Etage ConstruireEtage(PlanEtage plan, Vector3 origine, GameObject corps, GameObject distance, GameObject objetPrefab,
+                                 ItemData[] objets, System.Collections.Generic.List<Salle> toutesLesSalles, out Transform salleBoss)
+    {
+        var racine = new GameObject("Etage " + plan.numero).transform;
+        racine.localPosition = origine;
+        var etage = racine.gameObject.AddComponent<Etage>();
+        Champ(etage, "numero", plan.numero);
+        Champ(etage, "difficulte", plan.difficulte);
+
+        int nombre = plan.cases.Length;
+        float h = Taille * 0.5f;
+        Vector3 Position(int i) => new Vector3(plan.cases[i].x * Taille, 0f, plan.cases[i].y * Taille);
+        int Index(Vector2Int k) => System.Array.IndexOf(plan.cases, k);
+        bool Relie(int a, int b) => System.Array.Exists(plan.liens, l => (l.Item1 == a && l.Item2 == b) || (l.Item1 == b && l.Item2 == a));
+
+        // Départ (ou palier d'arrivée) sous la première salle.
+        var depart = new GameObject("Depart").transform;
+        depart.SetParent(racine, false);
+        depart.localPosition = Position(0) + new Vector3(0f, 0f, -h - 3f);
+        Sol(depart, new Vector3(6f, 0.2f, 6f));
+        MurDroit(depart, new Vector3(-3f, 0f, 0f), 6f, MurBas, true);
+        MurDroit(depart, new Vector3(3f, 0f, 0f), 6f, MurHaut, true);
+        MurDroit(depart, new Vector3(0f, 0f, -3f), 6f, MurBas, false);
+        var point = new GameObject("PointDepart").transform;
+        point.SetParent(depart, false);
+        point.localPosition = new Vector3(0f, 0.1f, -1f);
+        Champ(etage, "pointDeDepart", point);
+
+        var transforms = new Transform[nombre];
+        var portes = new System.Collections.Generic.List<Porte>[nombre];
+        for (int i = 0; i < nombre; i++)
+        {
+            portes[i] = new System.Collections.Generic.List<Porte>();
+            var t = new GameObject(plan.noms[i]).transform;
+            t.SetParent(racine, false);
+            t.localPosition = Position(i);
+            Sol(t, new Vector3(Taille, 0.2f, Taille));
+            transforms[i] = t;
+        }
+
+        // Murs : chaque mur entre deux salles n'est construit qu'une fois (par la salle de gauche ou du bas).
+        // Entre deux salles : mur bas, avec une porte si elles sont reliées. Bord de l'étage : mur bas du côté
+        // de la caméra (gauche, bas), mur haut de l'autre côté (droite, haut).
+        for (int i = 0; i < nombre; i++)
+        {
+            var t = transforms[i];
+            var cell = plan.cases[i];
+
+            if (Index(cell + Vector2Int.left) < 0) MurDroit(t, new Vector3(-h, 0f, 0f), Taille, MurBas, true);
+            if (Index(cell + Vector2Int.down) < 0)
+            {
+                if (i == 0) portes[0].Add(MurAvecPorte(t, new Vector3(0f, 0f, -h), false, "Porte depart"));
+                else MurDroit(t, new Vector3(0f, 0f, -h), Taille, MurBas, false);
+            }
+
+            int droite = Index(cell + Vector2Int.right);
+            if (droite < 0) MurDroit(t, new Vector3(h, 0f, 0f), Taille, MurHaut, true);
+            else if (Relie(i, droite)) Partager(MurAvecPorte(t, new Vector3(h, 0f, 0f), true, "Porte vers " + plan.noms[droite]), portes[i], portes[droite]);
+            else MurDroit(t, new Vector3(h, 0f, 0f), Taille, MurBas, true);
+
+            int haut = Index(cell + Vector2Int.up);
+            if (haut < 0) MurDroit(t, new Vector3(0f, 0f, h), Taille, MurHaut, false);
+            else if (Relie(i, haut)) Partager(MurAvecPorte(t, new Vector3(0f, 0f, h), false, "Porte vers " + plan.noms[haut]), portes[i], portes[haut]);
+            else MurDroit(t, new Vector3(0f, 0f, h), Taille, MurBas, false);
+        }
+
+        // Contenu de chaque salle.
+        var placesCorps = new[] { new Vector3(-3f, 0f, 1f), new Vector3(3f, 0f, 1f), new Vector3(0f, 0f, 2.5f), new Vector3(-1.5f, 0f, 3.5f) };
+        var placesDistance = new[] { new Vector3(-4f, 0f, 4f), new Vector3(4f, 0f, 4f), new Vector3(0f, 0f, 4.5f) };
+        for (int i = 0; i < nombre; i++)
+        {
+            var t = transforms[i];
+            var ennemis = new GameObject("Ennemis").transform;
+            ennemis.SetParent(t, false);
+            for (int k = 0; k < plan.corps[i]; k++) Placer(corps, ennemis, placesCorps[k % placesCorps.Length]);
+            for (int k = 0; k < plan.distance[i]; k++) Placer(distance, ennemis, placesDistance[k % placesDistance.Length]);
+            if (i == plan.iBoss) Placer(boss, ennemis, new Vector3(-1.5f, 0f, 1.5f));
+            if (i == plan.iMarchand) MarchandEtEtalage(t, objets);
+            if (plan.objet[i] >= 0) PoserObjet(objetPrefab, t, new Vector3(-3.5f, 0f, -3.5f), objets[plan.objet[i]]);
+
+            var salle = t.gameObject.AddComponent<Salle>();
+            var so = new SerializedObject(salle);
+            var lp = so.FindProperty("portes");
+            lp.arraySize = portes[i].Count;
+            for (int k = 0; k < portes[i].Count; k++) lp.GetArrayElementAtIndex(k).objectReferenceValue = portes[i][k];
+            // La salle du marchand n'a pas de combat : elle ne compte pas dans le score.
+            if (i == plan.iMarchand) so.FindProperty("compteDansLeScore").boolValue = false;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            toutesLesSalles.Add(salle);
+        }
+
+        // Porte du boss marquée : on sait qu'on peut encore explorer avant d'y entrer.
+        foreach (var p in portes[plan.iBoss]) MarquerPorteDuBoss(p);
+
+        salleBoss = transforms[plan.iBoss];
+        return etage;
+    }
+
+    // ---------- Marchand ----------
+
+    // Le marchand (à droite) et son étalage (à gauche), assez loin l'un de l'autre
+    // pour que le bouton d'attaque vise clairement l'un ou l'autre.
+    static void MarchandEtEtalage(Transform salle, ItemData[] stock)
+    {
+        var marchandT = new GameObject("Marchand").transform;
+        marchandT.SetParent(salle, false);
+        marchandT.localPosition = new Vector3(2.5f, 0f, 2.5f);
+        marchandT.localRotation = Quaternion.Euler(0f, 225f, 0f);
+        var corps = Primitive(PrimitiveType.Capsule, "Corps", marchandT, new Vector3(0f, 0.8f, 0f), new Vector3(0.9f, 0.8f, 0.9f));
+        Teinte(corps, new Color(0.3f, 0.45f, 0.75f));
+        var chapeau = Primitive(PrimitiveType.Cylinder, "Chapeau", marchandT, new Vector3(0f, 1.75f, 0f), new Vector3(0.7f, 0.15f, 0.7f));
+        Teinte(chapeau, new Color(0.55f, 0.35f, 0.2f));
+        var cap = marchandT.gameObject.AddComponent<CapsuleCollider>();
+        cap.center = new Vector3(0f, 0.8f, 0f);
+        cap.height = 1.6f;
+        cap.radius = 0.45f;
+        marchandT.gameObject.AddComponent<Marchand>();
+
+        var etalageT = new GameObject("Etalage").transform;
+        etalageT.SetParent(salle, false);
+        etalageT.localPosition = new Vector3(-2.5f, 0f, 2.5f);
+        var table = Primitive(PrimitiveType.Cube, "Table", etalageT, new Vector3(0f, 0.45f, 0f), new Vector3(2.4f, 0.9f, 1f), true);
+        Teinte(table, new Color(0.55f, 0.35f, 0.2f));
+        for (int k = 0; k < 3; k++)
+        {
+            var objet = Primitive(PrimitiveType.Cube, "Objet expose", etalageT, new Vector3(-0.7f + 0.7f * k, 1.05f, 0f), Vector3.one * 0.3f);
+            objet.transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
+            Teinte(objet, new Color(0.95f, 0.75f, 0.2f));
+        }
+        var zone = etalageT.gameObject.AddComponent<BoxCollider>();
+        zone.isTrigger = true;
+        zone.center = new Vector3(0f, 0.6f, 0f);
+        zone.size = new Vector3(2.8f, 1.2f, 1.6f);
+        var etalage = etalageT.gameObject.AddComponent<Etalage>();
+        var so = new SerializedObject(etalage);
+        var liste = so.FindProperty("stock");
+        liste.arraySize = stock.Length;
+        for (int i = 0; i < stock.Length; i++) liste.GetArrayElementAtIndex(i).objectReferenceValue = stock[i];
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // Porte du boss : barrière rouge et panneau « Boss » au-dessus (provisoire, en attendant la créa).
+    static void MarquerPorteDuBoss(Porte porte)
+    {
+        var barriere = porte.transform.Find("Barriere");
+        if (barriere != null) Teinte(barriere.gameObject, new Color(0.75f, 0.2f, 0.2f));
+
+        var panneau = new GameObject("Panneau boss");
+        panneau.transform.SetParent(porte.transform, false);
+        panneau.transform.localPosition = new Vector3(0f, 2f, 0f);
+        panneau.transform.rotation = Quaternion.Euler(40f, 45f, 0f); // face à la caméra isométrique
+        var texte = panneau.AddComponent<TMPro.TextMeshPro>();
+        texte.text = "BOSS";
+        texte.fontSize = 6f;
+        texte.fontStyle = TMPro.FontStyles.Bold;
+        texte.alignment = TMPro.TextAlignmentOptions.Center;
+        texte.color = new Color(1f, 0.35f, 0.3f);
+        texte.outlineWidth = 0.2f;
+        texte.outlineColor = new Color32(30, 10, 10, 255);
+        texte.rectTransform.sizeDelta = new Vector2(4f, 1.5f);
+    }
+
+    // ---------- Salle du boss et étage 2 ----------
+
+    // Escalier dans le coin de la salle du boss : 4 marches de 0,25 vers une plateforme de 1 de haut.
+    // Une barrière le bloque jusqu'à ce que l'étoile soit prise ; en haut, on passe à l'étage suivant.
+    static SortieEtage Escalier(Transform salle, Etage etageSuivant)
+    {
+        var plateforme = Primitive(PrimitiveType.Cube, "Plateforme escalier", salle, new Vector3(4.5f, 0.5f, 4.5f), new Vector3(2f, 1f, 2f), true);
+        Teinte(plateforme, new Color(0.6f, 0.55f, 0.45f));
+        // Les marches sont seulement visuelles : le lutin marche sur une rampe invisible posée dessus
+        // (le CharacterController accroche sur des marches étroites ; une pente de 27° passe sans problème).
+        for (int k = 0; k < 4; k++)
+        {
+            float hauteur = 0.25f * (k + 1);
+            var marche = Primitive(PrimitiveType.Cube, "Marche", salle, new Vector3(1.75f + 0.5f * k, hauteur * 0.5f, 4.5f), new Vector3(0.5f, hauteur, 2f));
+            Teinte(marche, new Color(0.6f, 0.55f, 0.45f));
+        }
+        var rampe = new GameObject("Rampe escalier (collision)").transform;
+        rampe.SetParent(salle, false);
+        rampe.localPosition = new Vector3(2.5f, 0.5f, 4.5f);
+        rampe.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(1f, 2f) * Mathf.Rad2Deg);
+        var col = rampe.gameObject.AddComponent<BoxCollider>();
+        col.size = new Vector3(Mathf.Sqrt(5f), 0.05f, 2f);
+        // Rambarde sur le côté ouvert des marches (on ne contourne pas la barrière).
+        var rambarde = Primitive(PrimitiveType.Cube, "Rambarde", salle, new Vector3(2.5f, 0.6f, 3.42f), new Vector3(2.2f, 1.2f, 0.15f), true);
+        Teinte(rambarde, new Color(0.5f, 0.5f, 0.56f));
+
+        var porteT = new GameObject("Barriere escalier").transform;
+        porteT.SetParent(salle, false);
+        porteT.localPosition = new Vector3(1.3f, 0f, 4.5f);
+        var battant = Primitive(PrimitiveType.Cube, "Barriere", porteT, new Vector3(0f, 0.5f, 0f), new Vector3(0.24f, 1f, 2f), true);
+        Teinte(battant, new Color(0.55f, 0.35f, 0.2f));
+        var porte = porteT.gameObject.AddComponent<Porte>();
+        Champ(porte, "battant", battant.transform);
+        Champ(porte, "descente", 1.1f);
+
+        var sortieT = new GameObject("Sortie etage").transform;
+        sortieT.SetParent(salle, false);
+        sortieT.localPosition = new Vector3(4.5f, 0f, 4.5f);
+        var sortie = sortieT.gameObject.AddComponent<SortieEtage>();
+        Champ(sortie, "barriere", porte);
+        Champ(sortie, "etageSuivant", etageSuivant);
+        return sortie;
+    }
+
+    // Étoile au mur du fond de la salle du boss. Visuel provisoire : deux losanges dorés superposés.
+    static void EtoileAuMur(Transform salle, SortieEtage sortie)
+    {
+        var etoileT = new GameObject("Etoile").transform;
+        etoileT.SetParent(salle, false);
+        etoileT.localPosition = new Vector3(0f, 1.8f, Taille * 0.5f - 0.35f);
+        var sphere = etoileT.gameObject.AddComponent<SphereCollider>();
+        sphere.isTrigger = true;
+        sphere.radius = 1f;
+
+        var visuel = new GameObject("Visuel").transform;
+        visuel.SetParent(etoileT, false);
+        for (int k = 0; k < 2; k++)
+        {
+            var branche = Primitive(PrimitiveType.Cube, "Branche", visuel, Vector3.zero, new Vector3(0.6f, 0.6f, 0.1f));
+            branche.transform.localRotation = Quaternion.Euler(0f, 0f, 45f * k);
+            Teinte(branche, new Color(1f, 0.85f, 0.3f));
+        }
+        var etoile = etoileT.gameObject.AddComponent<Etoile>();
+        Champ(etoile, "sortie", sortie);
+        Champ(etoile, "visuel", visuel);
     }
 
     // ---------- Pièces du kit (provisoires) ----------
@@ -403,6 +632,7 @@ public static class SalleTestBuilder
         {
             case Object o: prop.objectReferenceValue = o; break;
             case float f: prop.floatValue = f; break;
+            case int n: prop.intValue = n; break;
             case bool b: prop.boolValue = b; break;
             case null: prop.objectReferenceValue = null; break;
         }
