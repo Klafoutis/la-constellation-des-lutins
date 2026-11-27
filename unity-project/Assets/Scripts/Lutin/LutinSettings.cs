@@ -18,7 +18,9 @@ public class LutinSettings : ScriptableObject
         [Tooltip("Durée de l'esquive (s) : plus long = plus laborieux")] public float dodgeDuration = 0.3f;
         [Tooltip("Frames d'invincibilité, en secondes, depuis le début de l'esquive")] public float invincibleDuration = 0.25f;
         [Tooltip("Temps d'attente après une esquive avant la suivante (s)")] public float dodgeCooldown = 0.3f;
-        [Tooltip("Vrai = roulade, faux = pas de côté")] public bool roll = true;
+        [Tooltip("Ancien réglage roulade / pas de côté : n'est plus qu'un paramètre de l'Animator (l'esquive est un rapetissement)")] public bool roll = true;
+        [Tooltip("Taille du lutin au plus fort du rapetissement de l'esquive (0.4 = 40 %) : plus lourd = rapetisse moins")]
+        [Range(0.1f, 1f)] public float shrinkScale = 0.4f;
     }
 
     [Header("Vie")]
@@ -38,9 +40,9 @@ public class LutinSettings : ScriptableObject
     [Tooltip("À partir de ce poids, le lutin est Lourd")] public float lourdFrom = 15f;
 
     [Header("Poids : effets par palier")]
-    public TierValues leger = new TierValues { speedMultiplier = 1f, dodgeDistance = 4.5f, dodgeDuration = 0.28f, invincibleDuration = 0.25f, dodgeCooldown = 0.25f, roll = true };
-    public TierValues normal = new TierValues { speedMultiplier = 0.8f, dodgeDistance = 3.5f, dodgeDuration = 0.34f, invincibleDuration = 0.18f, dodgeCooldown = 0.35f, roll = true };
-    public TierValues lourd = new TierValues { speedMultiplier = 0.6f, dodgeDistance = 2f, dodgeDuration = 0.4f, invincibleDuration = 0.1f, dodgeCooldown = 0.5f, roll = false };
+    public TierValues leger = new TierValues { speedMultiplier = 1f, dodgeDistance = 4.5f, dodgeDuration = 0.28f, invincibleDuration = 0.25f, dodgeCooldown = 0.25f, roll = true, shrinkScale = 0.35f };
+    public TierValues normal = new TierValues { speedMultiplier = 0.8f, dodgeDistance = 3.5f, dodgeDuration = 0.34f, invincibleDuration = 0.18f, dodgeCooldown = 0.35f, roll = true, shrinkScale = 0.45f };
+    public TierValues lourd = new TierValues { speedMultiplier = 0.6f, dodgeDistance = 2f, dodgeDuration = 0.4f, invincibleDuration = 0.1f, dodgeCooldown = 0.5f, roll = false, shrinkScale = 0.6f };
 
     [Header("Sac à dos")]
     [Tooltip("Poids pour lequel le sac atteint sa taille maximale")] public float backpackFullWeight = 25f;

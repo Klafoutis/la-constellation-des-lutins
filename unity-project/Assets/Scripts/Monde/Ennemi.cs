@@ -6,6 +6,8 @@ using UnityEngine;
 // venir le coup et peut esquiver) → Attaque → Récupération → Approche…
 // Les deux types de l'étage 1 (corps à corps, à distance) héritent de cette classe.
 // La vie et les dégâts sont multipliés par GameSettings.Difficulty (back-office).
+// Objets bonus : le gel (EtatsEnnemi) ralentit déplacement et attaques ; le pendentif à l'œil
+// ralentit les attaques de tous les ennemis (EffetsBonus.RalentissementAttaquesEnnemis).
 [RequireComponent(typeof(CharacterController))]
 public abstract class Ennemi : MonoBehaviour, IDamageable
 {
@@ -41,6 +43,7 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     float vitesseVerticale;
     Color couleurBase;
     MaterialPropertyBlock bloc;
+    protected EtatsEnnemi etats;
     static readonly int CouleurId = Shader.PropertyToID("_Color");
 
     public Salle Salle { get; set; }
@@ -49,6 +52,11 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     public event Action<Ennemi> Mort;
 
     protected float Degats => degats * Mathf.Max(0.1f, GameSettings.Difficulty);
+    public EtatsEnnemi Etats => etats;
+
+    // Gel : l'ennemi se déplace moins vite. Pendentif et gel : ses attaques durent plus longtemps.
+    protected float MultiplicateurVitesse => etats != null ? etats.MultiplicateurVitesse : 1f;
+    protected float MultiplicateurDureeAttaque => (1f + EffetsBonus.RalentissementAttaquesEnnemis) / Mathf.Max(0.1f, MultiplicateurVitesse);
 
     protected virtual void Awake()
     {
@@ -57,6 +65,8 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
         if (rendu == null) rendu = GetComponentInChildren<Renderer>();
         if (rendu != null) couleurBase = rendu.sharedMaterial.color;
         bloc = new MaterialPropertyBlock();
+        etats = GetComponent<EtatsEnnemi>();
+        if (etats == null) etats = gameObject.AddComponent<EtatsEnnemi>();
     }
 
     // Appelé par la salle quand le combat commence.
@@ -87,13 +97,13 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
                 Vector3 vers = Plat(cible.transform.position - transform.position);
                 Tourner(vers);
                 Vector3 dir = Direction(vers);
-                if (dir != Vector3.zero) deplacement = dir * vitesse;
-                else if (PeutAttaquer(vers)) Changer(Phase.Preparation, dureePreparation);
+                if (dir != Vector3.zero) deplacement = dir * vitesse * MultiplicateurVitesse;
+                else if (PeutAttaquer(vers)) Changer(Phase.Preparation, dureePreparation * MultiplicateurDureeAttaque);
                 break;
 
             case Phase.Preparation:
                 if (cible != null) Tourner(Plat(cible.transform.position - transform.position));
-                if (Ecoule()) { Attaquer(); Changer(Phase.Recuperation, dureeRecuperation); }
+                if (Ecoule()) { Attaquer(); Changer(Phase.Recuperation, dureeRecuperation * MultiplicateurDureeAttaque); }
                 break;
 
             case Phase.Recuperation:
@@ -119,10 +129,14 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     protected virtual Vector3 Direction(Vector3 versCible) =>
         versCible.magnitude > portee ? versCible.normalized : Vector3.zero;
 
-    public void TakeHit(float damage, PlayerStats attacker)
+    public void TakeHit(float damage, PlayerStats attacker) => TakeHit(damage, attacker, NombreDeDegats.CouleurCoup);
+
+    // Dégâts avec la couleur du chiffre affiché (brûlure orange, astral violet, glace bleue…).
+    public void TakeHit(float damage, PlayerStats attacker, Color couleur)
     {
-        if (phase == Phase.Mort) return;
+        if (phase == Phase.Mort || damage <= 0f) return;
         vie -= damage;
+        NombreDeDegats.Afficher(transform.position + Vector3.up * 1.6f, damage, couleur);
         flashTouche = 0.1f;
         if (phase == Phase.Endormi) phase = Phase.Approche; // frappé avant le début : il se réveille
         if (vie <= 0f) Mourir();

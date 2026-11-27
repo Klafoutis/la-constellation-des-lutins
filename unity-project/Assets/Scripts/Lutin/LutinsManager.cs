@@ -28,6 +28,7 @@ public class LutinsManager : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        TirageBonus.NouvellePartie(); // une scène de jeu chargée = une nouvelle partie
     }
 
     void OnDestroy()
@@ -56,6 +57,8 @@ public class LutinsManager : MonoBehaviour
         var lutin = Instantiate(lutinPrefab, position, Quaternion.identity);
         lutin.name = "Lutin P" + index;
         lutin.Setup(index, settings);
+        // Effets des objets bonus (compagnons, joyau, bombes, taille…).
+        if (lutin.GetComponent<LutinBonus>() == null) lutin.gameObject.AddComponent<LutinBonus>();
 
         // Couleur provisoire : appliquée aux objets nommés « Corps » dans le prefab.
         if (playerMaterials != null && playerMaterials.Length >= index && playerMaterials[index - 1] != null)
