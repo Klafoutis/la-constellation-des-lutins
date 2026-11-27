@@ -27,6 +27,10 @@ public class Salle : MonoBehaviour
     [SerializeField] Porte[] portes = new Porte[0];
     [Tooltip("Décocher pour un couloir : la salle ne déclenche pas RoomEntered / RoomCleared")]
     [SerializeField] bool compteDansLeScore = true;
+    [Tooltip("Coffre (prefab) qui apparaît quand la salle est terminée ; vide = pas de coffre")]
+    [SerializeField] Coffre coffreEnFin;
+    [Tooltip("Position du coffre, en coordonnées locales de la salle")]
+    [SerializeField] Vector3 positionCoffre = Vector3.zero;
 
     readonly List<Ennemi> ennemis = new List<Ennemi>();
     int ennemisVivants;
@@ -125,6 +129,11 @@ public class Salle : MonoBehaviour
         {
             if (etage != null) etage.SalleTerminee(this);
             GameEvents.RaiseRoomCleared(NumeroEtage, NumeroSalle);
+        }
+        if (coffreEnFin != null && ennemis.Count > 0)
+        {
+            var c = Instantiate(coffreEnFin, transform.TransformPoint(positionCoffre), transform.rotation, transform);
+            c.Apparaitre();
         }
         Terminee?.Invoke(this);
     }
