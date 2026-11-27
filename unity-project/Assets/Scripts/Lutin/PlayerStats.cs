@@ -17,6 +17,7 @@ public class PlayerStats : MonoBehaviour
     float totalWeight;
     float invincibleUntil;
     float armor;
+    float hurtUntil;
     int lastFloor = -1;
 
     public int PlayerIndex => playerIndex;
@@ -27,6 +28,10 @@ public class PlayerStats : MonoBehaviour
     public IReadOnlyList<ItemData> Items => items;
     public bool IsDead { get; private set; }
     public bool IsInvincible => Time.time < invincibleUntil;
+    // Vrai juste après un coup reçu : le lutin clignote.
+    public bool IsHurtInvulnerable => Time.time < hurtUntil;
+    // D'où venait le dernier coup reçu (recul du lutin).
+    public Vector3 LastHitFrom { get; private set; }
     public LutinSettings Settings => settings != null ? settings : LutinSettings.Default;
 
     // Armure : chaque point se brise pour annuler les dégâts d'une attaque.
@@ -178,6 +183,13 @@ public class PlayerStats : MonoBehaviour
         StatsChanged?.Invoke(this);
     }
 
+    // Coup venant d'un point précis : le lutin est repoussé à l'opposé.
+    public void TakeDamage(float amount, Vector3 from)
+    {
+        LastHitFrom = from;
+        TakeDamage(amount);
+    }
+
     public void TakeDamage(float amount)
     {
         if (IsDead || amount <= 0f) return;
@@ -196,6 +208,8 @@ public class PlayerStats : MonoBehaviour
             return;
         }
         health = Mathf.Max(0f, health - amount);
+        hurtUntil = Time.time + Settings.hurtInvulnTime;
+        SetInvincible(Settings.hurtInvulnTime);
         Damaged?.Invoke(this, amount);
         StatsChanged?.Invoke(this);
         if (health <= 0f) Die();

@@ -12,6 +12,10 @@ public class LutinController : MonoBehaviour
     CharacterController body;
     PlayerStats stats;
     LutinInput input;
+    LutinAttack attack;
+    Vector3 knockback;
+    Vector3 moveDirection;
+    bool blinking;
     Transform cam;
 
     float verticalSpeed;
@@ -29,6 +33,17 @@ public class LutinController : MonoBehaviour
 
     public bool IsDodging => dodgeTimer > 0f;
     public Vector3 Facing => facing;
+    // Direction voulue au joystick (monde), ou zéro.
+    public Vector3 MoveDirection => moveDirection;
+
+    // Tourne le lutin tout de suite (début d'un coup vers la cible).
+    public void FaceNow(Vector3 dir)
+    {
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.0001f) return;
+        facing = dir.normalized;
+        transform.rotation = Quaternion.LookRotation(facing, Vector3.up);
+    }
 
     // Pour l'animation : vitesse horizontale réelle (unités/s), durée et type de l'esquive en cours.
     public float CurrentSpeed { get; private set; }
@@ -49,6 +64,7 @@ public class LutinController : MonoBehaviour
         body = GetComponent<CharacterController>();
         stats = GetComponent<PlayerStats>();
         input = GetComponent<LutinInput>();
+        attack = GetComponent<LutinAttack>();
         if (visual != null) visualBaseScale = visual.localScale;
     }
 
@@ -56,12 +72,26 @@ public class LutinController : MonoBehaviour
     {
         stats.Died += OnDied;
         stats.Revived += OnRevived;
+        stats.Damaged += OnDamaged;
     }
 
     void OnDisable()
     {
         stats.Died -= OnDied;
         stats.Revived -= OnRevived;
+        stats.Damaged -= OnDamaged;
+    }
+
+    // Coup reçu (repris d'ExemplePF) : recul, coup interrompu, petit arrêt sur image, caméra qui tremble.
+    void OnDamaged(PlayerStats s, float amount)
+    {
+        Vector3 away = transform.position - s.LastHitFrom;
+        away.y = 0f;
+        if (s.LastHitFrom == Vector3.zero || away.sqrMagnitude < 0.01f) away = -facing;
+        knockback = away.normalized * s.Settings.hurtKnockback;
+        if (attack != null) attack.Cancel();
+        HitStop.Declencher(0.07f);
+        LutinCamera.Shake(0.3f);
     }
 
     void Update()
@@ -74,15 +104,23 @@ public class LutinController : MonoBehaviour
 
         var tier = stats.Settings.Get(stats.Tier);
         Vector3 wish = ToWorld(input.Move);
+        moveDirection = wish;
 
-        if (input.DodgePressed && !IsDodging && Time.time >= nextDodgeTime)
+        // L'esquive peut annuler la fin d'un coup (récupération), pas sa préparation ni la frappe.
+        bool canDodge = attack == null || attack.CanDodge;
+        if (input.DodgePressed && !IsDodging && Time.time >= nextDodgeTime && canDodge)
+        {
+            if (attack != null) attack.Cancel();
             StartDodge(wish, tier);
+        }
 
         Vector3 horizontal;
         if (IsDodging)
         {
             dodgeTimer -= Time.deltaTime;
-            horizontal = dodgeDir * dodgeSpeed;
+            // Fin de l'esquive ralentie : le lutin reprend sa taille en freinant.
+            float t = 1f - dodgeTimer / dodgeDuration;
+            horizontal = dodgeDir * dodgeSpeed * (t > 0.75f ? 0.4f : 1f);
             if (!IsDodging) EndDodge();
         }
         else
@@ -93,8 +131,23 @@ public class LutinController : MonoBehaviour
             // Bonus de vitesse des objets (chaussures, poudre blanche…), jamais sous 30 % de la vitesse.
             float bonus = Mathf.Max(0.3f, 1f + stats.GetEffectTotal(ItemEffect.MoveSpeed));
             horizontal = wish * stats.Settings.baseSpeed * weightFactor * bonus;
-            if (wish != Vector3.zero) facing = wish;
+
+            if (attack != null && attack.IsAttacking)
+            {
+                // Pendant un coup : presque immobile, plus le petit élan de la frappe.
+                horizontal = horizontal * 0.15f + attack.LungeVelocity;
+            }
+            else
+            {
+                // Avec une cible, le lutin la regarde toujours (pas chassés) ; sinon il regarde où il va.
+                Vector3 toTarget = attack != null ? attack.DirectionToTarget() : Vector3.zero;
+                if (toTarget != Vector3.zero) facing = toTarget;
+                else if (wish != Vector3.zero) facing = wish;
+            }
         }
+
+        knockback = Vector3.MoveTowards(knockback, Vector3.zero, 25f * Time.deltaTime);
+        horizontal += knockback;
 
         // Gravité : pas de saut, mais le lutin doit suivre les pentes et descendre des marches.
         if (body.isGrounded && verticalSpeed < 0f) verticalSpeed = -2f;
@@ -119,6 +172,18 @@ public class LutinController : MonoBehaviour
         }
 
         UpdateDodgeVisual();
+        UpdateBlink();
+    }
+
+    // Clignote pendant l'invincibilité qui suit un coup reçu.
+    void UpdateBlink()
+    {
+        if (visual == null) return;
+        bool hurt = stats.IsHurtInvulnerable && !stats.IsDead;
+        if (!hurt && !blinking) return;
+        bool show = !hurt || Mathf.Repeat(Time.time, 0.12f) < 0.07f;
+        foreach (var r in visual.GetComponentsInChildren<Renderer>()) r.enabled = show;
+        blinking = hurt;
     }
 
     // Déplace le lutin d'un coup (ex. le partenaire amené dans la salle suivante).

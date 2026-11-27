@@ -44,7 +44,7 @@ public class Projectile : MonoBehaviour
             if (lutin != null)
             {
                 if (lutin.IsInvincible) { transform.position += pas; return; } // esquivé : il passe à travers
-                lutin.TakeDamage(degats);
+                lutin.TakeDamage(degats, transform.position);
                 Destroy(gameObject);
                 return;
             }
