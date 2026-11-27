@@ -33,7 +33,8 @@ public class SalleTestPanel : MonoBehaviour
     //   N : tue tous les ennemis des salles en combat (pour avancer vite)
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.B) && salles.Length > 0) AllerALaSalleDuBoss();
+        if (Input.GetKeyDown(KeyCode.B) && salles.Length > 0) AllerALaSalle("boss");
+        if (Input.GetKeyDown(KeyCode.V) && salles.Length > 0) AllerALaSalle("marchand");
         if (Input.GetKeyDown(KeyCode.N))
             foreach (var s in salles)
                 if (s != null && s.CombatEnCours)
@@ -41,16 +42,16 @@ public class SalleTestPanel : MonoBehaviour
                         if (!e.EstMort) e.TakeHit(9999f, null);
     }
 
-    void AllerALaSalleDuBoss()
+    void AllerALaSalle(string mot)
     {
-        Salle boss = null;
-        foreach (var s in salles) if (s != null && s.name.Contains("boss")) boss = s;
-        if (boss == null || LutinsManager.Instance == null) return;
-        Vector3 entree = boss.transform.position + new Vector3(0f, 0.1f, -4f);
+        Salle cible = null;
+        foreach (var s in salles) if (s != null && s.name.Contains(mot)) cible = s;
+        if (cible == null || LutinsManager.Instance == null) return;
+        Vector3 entree = cible.transform.position + new Vector3(0f, 0.1f, -4f);
         int i = 0;
         foreach (var p in LutinsManager.Instance.Players)
             if (p != null) p.GetComponent<LutinController>()?.Teleport(entree + Vector3.right * 1.5f * i++);
-        Noter("Test : lutins amenés à la salle du boss");
+        Noter($"Test : lutins amenés à la salle du {mot}");
     }
 
     void OnEtoile(int etage) => Noter($"StarCollected (étage {etage})");
@@ -83,7 +84,7 @@ public class SalleTestPanel : MonoBehaviour
             GUILayout.Label($"{s.name}{numero} : {s.EtatSalle} · {vivants} ennemi(s)", style);
         }
         GUILayout.Label("Dernier événement : " + dernierEvenement, style);
-        GUILayout.Label("Test : B salle du boss · N tuer les ennemis", style);
+        GUILayout.Label("Test : B salle du boss · V marchand · N tuer les ennemis", style);
         GUILayout.EndArea();
     }
 }
