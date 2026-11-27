@@ -68,6 +68,16 @@ public class LutinSettings : ScriptableObject
         }
     }
 
+    // Surcharge : au-delà du « poids maximum » de la jauge (GameSettings.MaxWeight), il n'y a pas de limite
+    // mais le lutin continue de ralentir, sans jamais s'arrêter : à 2 fois le maximum il va 2 fois moins vite
+    // que le palier lourd, à 4 fois, 4 fois moins vite, etc.
+    public float OverloadSpeedFactor(float totalWeight)
+    {
+        float max = GameSettings.MaxWeight;
+        if (max <= 0f || totalWeight <= max) return 1f;
+        return max / totalWeight;
+    }
+
     public WeightTier TierFor(float totalWeight)
     {
         if (totalWeight >= lourdFrom) return WeightTier.Lourd;
