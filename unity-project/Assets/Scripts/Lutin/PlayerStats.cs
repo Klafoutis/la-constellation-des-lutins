@@ -54,7 +54,7 @@ public class PlayerStats : MonoBehaviour
     }
 
     // Ajoute le poids et la capacité de l'objet, quel que soit le poids de départ.
-    // La limite de poids éventuelle se vérifie avant, avec CanCarry (menu de loot, marchand).
+    // Il n'y a pas de limite : au-delà du poids maximum de la jauge, le lutin ralentit encore.
     public void AddItem(ItemData item)
     {
         if (item == null) return;
@@ -73,13 +73,6 @@ public class PlayerStats : MonoBehaviour
         RecomputeWeight();
         health = Mathf.Min(health, MaxHealth);
         StatsChanged?.Invoke(this);
-    }
-
-    // Vrai si le lutin peut prendre cet objet sans dépasser le poids maximum du back-office.
-    public bool CanCarry(ItemData item)
-    {
-        if (item == null) return false;
-        return GameSettings.MaxWeight <= 0f || totalWeight + item.weight <= GameSettings.MaxWeight;
     }
 
     // Somme des valeurs d'une capacité sur tous les objets portés.

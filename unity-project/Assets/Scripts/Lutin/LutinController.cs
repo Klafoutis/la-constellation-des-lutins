@@ -81,7 +81,8 @@ public class LutinController : MonoBehaviour
         }
         else
         {
-            horizontal = wish * stats.Settings.baseSpeed * tier.speedMultiplier;
+            horizontal = wish * stats.Settings.baseSpeed * tier.speedMultiplier
+                         * stats.Settings.OverloadSpeedFactor(stats.TotalWeight); // encore plus lent au-delà du maximum
             if (wish != Vector3.zero) facing = wish;
         }
 
@@ -108,6 +109,16 @@ public class LutinController : MonoBehaviour
         }
 
         UpdateDodgeVisual();
+    }
+
+    // Déplace le lutin d'un coup (ex. le partenaire amené dans la salle suivante).
+    public void Teleport(Vector3 position)
+    {
+        bool wasEnabled = body.enabled;
+        body.enabled = false; // le CharacterController empêche sinon de changer la position
+        transform.position = position;
+        verticalSpeed = 0f;
+        body.enabled = wasEnabled;
     }
 
     // Le « haut » du joystick va vers le haut de l'écran : on tourne l'entrée selon l'orientation de la caméra.
