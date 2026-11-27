@@ -114,7 +114,7 @@ public class MenuLoot : MonoBehaviour
         }
     }
 
-    static string Capacite(ItemData item)
+    public static string Capacite(ItemData item)
     {
         float v = item.effectValue;
         switch (item.effect)
@@ -127,7 +127,7 @@ public class MenuLoot : MonoBehaviour
         }
     }
 
-    static string NomPalier(WeightTier t) =>
+    public static string NomPalier(WeightTier t) =>
         t == WeightTier.Lourd ? "lourd" : t == WeightTier.Normal ? "normal" : "léger";
 
     // ---------- Construction de l'interface ----------
