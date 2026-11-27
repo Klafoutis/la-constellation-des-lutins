@@ -11,6 +11,10 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public abstract class Ennemi : MonoBehaviour, IDamageable
 {
+    // Ennemis présents dans la scène (ciblage automatique des lutins).
+    static readonly System.Collections.Generic.List<Ennemi> tous = new System.Collections.Generic.List<Ennemi>();
+    public static System.Collections.Generic.IReadOnlyList<Ennemi> Tous => tous;
+
     protected enum Phase { Endormi, Approche, Preparation, Attaque, Recuperation, Mort }
 
     [Header("Vie et dégâts")]
@@ -34,6 +38,12 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     [SerializeField] Color couleurPreparation = new Color(1f, 0.85f, 0.2f);
     [SerializeField] float dureeMort = 0.6f;
 
+    [Header("Coup reçu (repris d'ExemplePF)")]
+    [Tooltip("Recul quand un lutin le frappe (unités/s). 0 = ne recule pas (boss)")]
+    [SerializeField] protected float forceRecul = 7f;
+    [Tooltip("Temps pendant lequel il est sonné après un coup (s). 0 = jamais sonné (boss)")]
+    [SerializeField] protected float dureeEtourdi = 0.3f;
+
     protected CharacterController corps;
     protected PlayerStats cible;
     protected Phase phase = Phase.Endormi;
@@ -41,6 +51,9 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     float minuteur;
     float flashTouche;
     float vitesseVerticale;
+    Vector3 recul;
+    float etourdiJusqua;
+    Vector3 tailleAvantMort;
     Color couleurBase;
     MaterialPropertyBlock bloc;
     protected EtatsEnnemi etats;
@@ -48,6 +61,10 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
 
     public Salle Salle { get; set; }
     public bool EstMort => phase == Phase.Mort;
+    // Réveillé = en combat (les ennemis endormis d'une salle voisine ne sont pas ciblés).
+    public bool EstReveille => phase != Phase.Endormi && phase != Phase.Mort;
+    public float Rayon => corps != null ? corps.radius * transform.lossyScale.x : 0.5f;
+    public float Hauteur => corps != null ? corps.height * transform.lossyScale.y : 1.4f;
     public float Vie => vie;
     public event Action<Ennemi> Mort;
 
@@ -69,8 +86,11 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
         if (etats == null) etats = gameObject.AddComponent<EtatsEnnemi>();
     }
 
+    protected virtual void OnEnable() => tous.Add(this);
+    protected virtual void OnDisable() => tous.Remove(this);
+
     // Appelé par la salle quand le combat commence.
-    public void Reveiller()
+    public virtual void Reveiller()
     {
         if (phase == Phase.Endormi) phase = Phase.Approche;
     }
@@ -79,7 +99,10 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     {
         if (phase == Phase.Mort)
         {
+            // L'ennemi s'écrase au sol avant de disparaître.
             minuteur -= Time.deltaTime;
+            float k = 1f - Mathf.Clamp01(minuteur / Mathf.Max(0.01f, dureeMort));
+            transform.localScale = Vector3.Lerp(tailleAvantMort, new Vector3(tailleAvantMort.x * 1.3f, tailleAvantMort.y * 0.05f, tailleAvantMort.z * 1.3f), Mathf.Clamp01(k * 2.5f));
             if (minuteur <= 0f) Destroy(gameObject);
             return;
         }
@@ -90,6 +113,27 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
         cible = PlusProcheVivant();
         Vector3 deplacement = Vector3.zero;
 
+        // Sonné par un coup : il ne fait rien d'autre que reculer.
+        if (Time.time >= etourdiJusqua) deplacement = Comportement();
+
+        recul = Vector3.MoveTowards(recul, Vector3.zero, 30f * Time.deltaTime);
+        deplacement += recul;
+
+        // Gravité, pour suivre le sol et les marches.
+        if (corps.isGrounded && vitesseVerticale < 0f) vitesseVerticale = -2f;
+        vitesseVerticale += -25f * Time.deltaTime;
+        deplacement.y = vitesseVerticale;
+        dernieresCollisions = corps.Move(deplacement * Time.deltaTime);
+    }
+
+    // Collisions du dernier déplacement (ex. le boss qui charge s'arrête contre un mur).
+    protected CollisionFlags dernieresCollisions;
+
+    // Comportement par défaut : approche → préparation (annonce) → attaque → récupération.
+    // Renvoie le déplacement voulu (unités/s). Le boss a son propre comportement.
+    protected virtual Vector3 Comportement()
+    {
+        Vector3 deplacement = Vector3.zero;
         switch (phase)
         {
             case Phase.Approche:
@@ -110,12 +154,17 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
                 if (Ecoule()) Changer(Phase.Approche, 0f);
                 break;
         }
+        return deplacement;
+    }
 
-        // Gravité, pour suivre le sol et les marches.
-        if (corps.isGrounded && vitesseVerticale < 0f) vitesseVerticale = -2f;
-        vitesseVerticale += -25f * Time.deltaTime;
-        deplacement.y = vitesseVerticale;
-        corps.Move(deplacement * Time.deltaTime);
+    // Coup d'épée d'un lutin : l'ennemi est repoussé et sonné un court instant.
+    public void Repousser(Vector3 depuis)
+    {
+        if (phase == Phase.Mort) return;
+        Vector3 away = transform.position - depuis;
+        away.y = 0f;
+        if (away.sqrMagnitude > 0.001f && forceRecul > 0f) recul = away.normalized * forceRecul;
+        if (dureeEtourdi > 0f) etourdiJusqua = Time.time + dureeEtourdi;
     }
 
     // Chaque type d'ennemi définit son vrai coup (corps à corps, projectile…).
@@ -146,12 +195,19 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     {
         phase = Phase.Mort;
         minuteur = dureeMort;
+        OnMort();
         corps.enabled = false;                 // les lutins passent à travers le corps
-        transform.localScale *= 0.8f;          // visuel provisoire : l'ennemi s'affaisse
+        tailleAvantMort = transform.localScale; // visuel provisoire : l'ennemi s'écrase (voir Update)
         Mort?.Invoke(this);
     }
 
-    PlayerStats PlusProcheVivant()
+    // Appelé au moment de la mort (le boss libère l'étoile).
+    protected virtual void OnMort() { }
+
+    // Vrai = l'ennemi clignote en jaune (il annonce une attaque).
+    protected virtual bool EnAlerte => phase == Phase.Preparation;
+
+    protected PlayerStats PlusProcheVivant()
     {
         var m = LutinsManager.Instance;
         if (m == null) return null;
@@ -194,7 +250,7 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
         flashTouche -= Time.deltaTime;
         Color c = couleurBase;
         if (flashTouche > 0f) c = Color.white;
-        else if (phase == Phase.Preparation && Mathf.Repeat(Time.time * 10f, 1f) < 0.5f) c = couleurPreparation;
+        else if (EnAlerte && Mathf.Repeat(Time.time * 10f, 1f) < 0.5f) c = couleurPreparation;
         rendu.GetPropertyBlock(bloc);
         bloc.SetColor(CouleurId, c);
         rendu.SetPropertyBlock(bloc);

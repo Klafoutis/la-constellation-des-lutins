@@ -3,6 +3,7 @@ using UnityEngine;
 // Caméra isométrique en perspective (T16) : suit le lutin, ou le milieu des deux lutins en duo.
 // Elle suit aussi la hauteur des lutins (verticalité : escaliers, plateformes).
 // Angle fixe et faible champ de vision pour garder un rendu proche de l'isométrie.
+// Repris d'ExemplePF : la caméra recule quand les deux lutins s'écartent, et tremble aux impacts.
 [RequireComponent(typeof(Camera))]
 public class LutinCamera : MonoBehaviour
 {
@@ -16,6 +17,20 @@ public class LutinCamera : MonoBehaviour
     [SerializeField] float followSmooth = 0.2f;
     [Tooltip("Temps de lissage du suivi vertical (s) : plus lent, pour ne pas sauter à chaque marche")]
     [SerializeField] float heightSmooth = 0.4f;
+    [Tooltip("Distance supplémentaire maximale quand les deux lutins s'écartent")]
+    [SerializeField] float extraDistanceMax = 8f;
+    [Tooltip("Recul de la caméra par unité d'écart entre les lutins")]
+    [SerializeField] float spreadFactor = 0.9f;
+
+    static LutinCamera instance;
+    float shake;
+    float extraDistance;
+
+    // Tremblement de la caméra (coup qui porte, coup reçu). Plus fort = plus ample.
+    public static void Shake(float amount)
+    {
+        if (instance != null) instance.shake = Mathf.Max(instance.shake, amount);
+    }
 
     Camera cam;
     Vector3 focus;
@@ -25,6 +40,7 @@ public class LutinCamera : MonoBehaviour
 
     void Awake()
     {
+        instance = this;
         cam = GetComponent<Camera>();
         cam.orthographic = false;
         cam.fieldOfView = fieldOfView;
@@ -49,8 +65,36 @@ public class LutinCamera : MonoBehaviour
             focus = new Vector3(flat.x, y, flat.z);
         }
 
+        // Duo : on recule quand les lutins s'écartent, pour les garder à l'écran.
+        float dt2 = Time.unscaledDeltaTime;
+        float k = 1f - Mathf.Exp(-6f * dt2);
+        extraDistance = Mathf.Lerp(extraDistance, Mathf.Clamp(Spread() * spreadFactor, 0f, extraDistanceMax), k);
+
+        Vector3 offset = shake > 0f ? Random.insideUnitSphere * shake * 0.4f : Vector3.zero;
+        shake = Mathf.MoveTowards(shake, 0f, dt2 * 2.5f);
+
         var rotation = Quaternion.Euler(pitch, yaw, 0f);
-        transform.SetPositionAndRotation(focus - rotation * Vector3.forward * distance, rotation);
+        transform.SetPositionAndRotation(focus - rotation * Vector3.forward * (distance + extraDistance) + offset, rotation);
+    }
+
+    // Écart entre les lutins vivants (0 en solo).
+    float Spread()
+    {
+        var m = LutinsManager.Instance;
+        if (m == null || m.Players.Count < 2) return 0f;
+        PlayerStats a = null, b = null;
+        foreach (var p in m.Players)
+        {
+            if (p == null || p.IsDead) continue;
+            if (a == null) a = p; else b = p;
+        }
+        if (a == null || b == null) return 0f;
+        return Vector3.Distance(a.transform.position, b.transform.position);
+    }
+
+    void OnDestroy()
+    {
+        if (instance == this) instance = null;
     }
 
     // Milieu des lutins vivants ; si tous sont morts, milieu de tous les lutins.

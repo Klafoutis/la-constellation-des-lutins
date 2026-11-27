@@ -70,6 +70,7 @@ public class MenuLoot : MonoBehaviour
         icone.gameObject.SetActive(item.icon != null);
         MettreAJourChoix();
 
+        HitStop.Annuler(); // sinon la partie reprendrait au ralenti à la fermeture du menu
         timeScaleAvant = Time.timeScale > 0f ? Time.timeScale : 1f;
         Time.timeScale = 0f; // pause pour les deux joueurs
         panneau.SetActive(true);
