@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85837c9cd9f386c46988736e10426d29, type: 3}
+  m_Name: ChampignonBras
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  id: champignon_bras
+  displayName: Champignon du bras
+  icon: {fileID: 0}
+  weight: 3
+  effect: 6
+  effectValue: 1.5
+  categorie: 1
+  description: "Port\xE9e tr\xE8s augment\xE9e, attaque beaucoup plus lente"
+  autresEffets:
+  - effect: 3
+    value: -0.45
+  - effect: 19
+    value: 0.8
+  consommable: 0
+  modeleAuSol: {fileID: 2719817460480586428, guid: 5f9a82c9d00a98146adb842e721e0566, type: 3}
+  prefabEffet: {fileID: 0}
+  regles:
+    maxParPartie: 1
+    requis: {fileID: 0}
+    groupeExclusif: 
+    seulementSiBlesse: 0
+    rarete: 1

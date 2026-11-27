@@ -70,6 +70,7 @@ public static class LutinSetupBuilder
         var attack = root.AddComponent<LutinAttack>();
         var sac = root.AddComponent<LutinSacADos>();
         root.AddComponent<LutinAnimator>(); // sans Animator pour l'instant : garde les visuels provisoires
+        root.AddComponent<LutinBonus>();    // effets des objets bonus (taille, compagnons, bombes…)
 
         // Visuel provisoire : capsule + nez (pour voir la direction) + sac + épée.
         var visual = new GameObject("Visuel").transform;
@@ -110,6 +111,10 @@ public static class LutinSetupBuilder
             (Emplacement.Epaule, new Vector3(-0.3f, 0.35f, 0f)),
             (Emplacement.Tete, new Vector3(0f, 0.68f, 0f)),
             (Emplacement.Dos, new Vector3(0f, -0.3f, -0.4f)), // sous le sac, qui grossit
+            (Emplacement.Pieds, new Vector3(0f, -0.58f, 0.05f)),
+            (Emplacement.Cou, new Vector3(0f, 0.3f, 0.3f)),
+            (Emplacement.Poignet, new Vector3(0.4f, -0.05f, 0.1f)),
+            (Emplacement.Visage, new Vector3(0f, 0.3f, 0.34f)),
         };
         var so = new SerializedObject(objets);
         var points = so.FindProperty("points");
