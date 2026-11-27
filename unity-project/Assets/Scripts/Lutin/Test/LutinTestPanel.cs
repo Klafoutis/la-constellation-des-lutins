@@ -67,6 +67,29 @@ public class LutinTestPanel : MonoBehaviour
     string message;
     float messageUntil;
 
+    // Mesure des performances (test sur la borne H205) : images par seconde moyennes
+    // et pire image des 2 dernières secondes (les saccades se voient là).
+    float fpsMoyen = 60f;
+    float pireImage, pireImageAffichee, finFenetre;
+
+    void LateUpdate()
+    {
+        float dt = Time.unscaledDeltaTime;
+        if (dt <= 0f) return;
+        fpsMoyen = Mathf.Lerp(fpsMoyen, 1f / dt, 0.05f);
+        pireImage = Mathf.Max(pireImage, dt);
+        if (Time.unscaledTime >= finFenetre)
+        {
+            pireImageAffichee = pireImage;
+            pireImage = 0f;
+            finFenetre = Time.unscaledTime + 2f;
+        }
+    }
+
+    // Valeurs brutes des axes, avant notre dead zone : pour régler la dead zone sur le vrai joystick.
+    static string Axes(string p) =>
+        $"{p} brut : X {Input.GetAxisRaw(p + "_Horizontal"),6:0.000}  Y {Input.GetAxisRaw(p + "_Vertical"),6:0.000}";
+
     void ShowMessage(string text)
     {
         message = text;
@@ -80,7 +103,9 @@ public class LutinTestPanel : MonoBehaviour
         if (m == null) return;
         if (style == null) style = new GUIStyle(GUI.skin.label) { fontSize = 20 };
 
-        GUILayout.BeginArea(new Rect(20, 20, 900, 300), GUI.skin.box);
+        GUILayout.BeginArea(new Rect(20, 20, 900, 400), GUI.skin.box);
+        GUILayout.Label($"{fpsMoyen:0} images/s · pire image {pireImageAffichee * 1000f:0} ms · écran {Screen.width} × {Screen.height}", style);
+        GUILayout.Label($"{Axes("P1")}     {Axes("P2")}", style);
         GUILayout.Label("P1 : WASD, F attaque, G esquive   |   P2 : flèches, pavé 1 attaque (et arrivée), pavé 2 esquive", style);
         GUILayout.Label("K salle terminée · L / M retirer un objet P1 / P2 · H soigner · P / R mesures de poids", style);
         string max = GameSettings.MaxWeight > 0f ? $" / {GameSettings.MaxWeight:0.#}" : "";
