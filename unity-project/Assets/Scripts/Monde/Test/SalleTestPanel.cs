@@ -1,13 +1,14 @@
 using UnityEngine;
 
 // OUTIL DE TEST de la scène Test_Salle uniquement (pas pour le jeu final).
-// Affiche la salle en cours (étage-salle), son état, et les derniers événements de partie.
+// Affiche l'état de chaque salle, le nombre de salles terminées (numéro du score) et le dernier événement.
 public class SalleTestPanel : MonoBehaviour
 {
     [SerializeField] Salle[] salles = new Salle[0];
 
     string dernierEvenement = "—";
     GUIStyle style;
+    Etage etage;
 
     void OnEnable()
     {
@@ -36,13 +37,17 @@ public class SalleTestPanel : MonoBehaviour
     void OnGUI()
     {
         if (style == null) style = new GUIStyle(GUI.skin.label) { fontSize = 20 };
-        GUILayout.BeginArea(new Rect(Screen.width - 520, 20, 500, 220), GUI.skin.box);
+        if (etage == null) etage = FindAnyObjectByType<Etage>();
+
+        GUILayout.BeginArea(new Rect(Screen.width - 560, 20, 540, 300), GUI.skin.box);
+        if (etage != null) GUILayout.Label($"Étage {etage.Numero} · salles terminées : {etage.SallesTerminees}", style);
         foreach (var s in salles)
         {
             if (s == null) continue;
             int vivants = 0;
             foreach (var e in s.GetComponentsInChildren<Ennemi>()) if (!e.EstMort) vivants++;
-            GUILayout.Label($"Salle {s.NumeroEtage}-{s.NumeroSalle} : {s.EtatSalle} · {vivants} ennemi(s)", style);
+            string numero = s.NumeroSalle > 0 ? $" ({s.NumeroEtage}-{s.NumeroSalle})" : "";
+            GUILayout.Label($"{s.name}{numero} : {s.EtatSalle} · {vivants} ennemi(s)", style);
         }
         GUILayout.Label("Dernier événement : " + dernierEvenement, style);
         GUILayout.EndArea();

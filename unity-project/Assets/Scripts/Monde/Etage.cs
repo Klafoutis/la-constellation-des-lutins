@@ -1,20 +1,24 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-// Un étage de la tour : la liste ordonnée de ses salles (T36).
-// Le nombre de salles n'est pas fixé par le GDD (hypothèse : 5) : c'est simplement
-// le nombre de salles placées dans la liste. Les salles sont numérotées dans l'ordre (étage-salle, ex. 1-3).
+// Un étage de la tour (T36) : un plan de salles avec des embranchements et des culs-de-sac.
+// Les salles sont simplement placées comme enfants de l'étage, dans l'ordre qu'on veut.
+// Le nombre de salles n'est pas fixé (hypothèse du GDD : 5) : c'est le nombre de salles placées.
+// L'étage compte les salles terminées : c'est le numéro de salle du score (« étage-salle »).
+// On peut revenir en arrière dans l'étage, mais pas vers l'étage précédent (sortie d'étage à sens unique).
 public class Etage : MonoBehaviour
 {
     [SerializeField, Min(1)] int numero = 1;
-    [Tooltip("Salles de l'étage, dans l'ordre de passage (la salle du marchand et celle du boss en dernier)")]
-    [SerializeField] Salle[] salles = new Salle[0];
+
+    readonly List<Salle> terminees = new List<Salle>();
 
     public int Numero => numero;
-    public int NombreDeSalles => salles.Length;
+    public int SallesTerminees => terminees.Count;
+    public IReadOnlyList<Salle> OrdreDesSallesTerminees => terminees;
 
-    void Awake()
+    // Appelé par une salle quand son dernier ennemi meurt.
+    public void SalleTerminee(Salle salle)
     {
-        for (int i = 0; i < salles.Length; i++)
-            if (salles[i] != null) salles[i].Configurer(numero, i + 1);
+        if (!terminees.Contains(salle)) terminees.Add(salle);
     }
 }

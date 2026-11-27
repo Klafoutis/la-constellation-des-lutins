@@ -189,70 +189,109 @@ public static class SalleTestBuilder
         // Un objet hors salle : il se ramasse tout de suite (pas de combat).
         PoserObjet(objetPrefab, depart, new Vector3(1.8f, 0f, 0.5f), objets[0]);
 
-        // Trois salles vers +Z. Porte d'entrée de la salle n = porte de sortie de la salle n-1.
-        const int nombre = 3;
+        niveau.gameObject.AddComponent<Etage>();
+
+        // Plan de l'étage, en cases de salle (x vers la droite de l'écran, z vers le haut) :
+        //   (0,2) Salle 5
+        //     |
+        //   (0,1) Salle 3 ── (1,1) Salle 4, cul-de-sac
+        //     |
+        //   (0,0) Salle 1 ── (1,0) Salle 2, cul-de-sac
+        //     |
+        //   Départ
+        // Dans les salles 1 et 3, le joueur a le choix entre deux portes.
+        var plan = new[] { new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(0, 2) };
+        string[] noms = { "Salle 1", "Salle 2 (cul-de-sac)", "Salle 3", "Salle 4 (cul-de-sac)", "Salle 5" };
+        var liens = new[] { (0, 1), (0, 2), (2, 3), (2, 4) };
+        int nombre = plan.Length;
+
         var salles = new Salle[nombre];
-        Porte porteEntree = null;
+        var portes = new System.Collections.Generic.List<Porte>[nombre];
+        var transforms = new Transform[nombre];
         for (int i = 0; i < nombre; i++)
         {
-            var salleT = new GameObject("Salle " + (i + 1)).transform;
-            salleT.SetParent(niveau, false);
-            salleT.localPosition = new Vector3(0f, 0f, i * Taille);
-            Sol(salleT, new Vector3(Taille, 0.2f, Taille));
-            MurDroit(salleT, new Vector3(-Taille * 0.5f, 0f, 0f), Taille, MurBas, true);  // gauche : bas
-            MurDroit(salleT, new Vector3(Taille * 0.5f, 0f, 0f), Taille, MurHaut, true);  // droite : haut
+            portes[i] = new System.Collections.Generic.List<Porte>();
+            var t = new GameObject(noms[i]).transform;
+            t.SetParent(niveau, false);
+            t.localPosition = new Vector3(plan[i].x * Taille, 0f, plan[i].y * Taille);
+            Sol(t, new Vector3(Taille, 0.2f, Taille));
+            transforms[i] = t;
+        }
 
-            // Mur du bas (entrée) avec sa porte, créé par la salle précédente sauf pour la première.
-            if (i == 0) porteEntree = MurAvecPorte(salleT, -Taille * 0.5f, "Porte entree");
+        int Index(Vector2Int k) => System.Array.IndexOf(plan, k);
+        bool Relie(int a, int b) => System.Array.Exists(liens, l => (l.Item1 == a && l.Item2 == b) || (l.Item1 == b && l.Item2 == a));
 
-            // Mur du haut : porte vers la salle suivante, ou mur haut plein pour la dernière salle.
-            Porte porteSortie = null;
-            if (i < nombre - 1) porteSortie = MurAvecPorte(salleT, Taille * 0.5f, "Porte sortie");
-            else MurDroit(salleT, new Vector3(0f, 0f, Taille * 0.5f), Taille, MurHaut, false);
+        // Murs : chaque mur entre deux salles n'est construit qu'une fois (par la salle de gauche ou du bas).
+        // Entre deux salles : mur bas, avec une porte si elles sont reliées. Bord de l'étage : mur bas du côté
+        // de la caméra (gauche, bas), mur haut de l'autre côté (droite, haut).
+        float h = Taille * 0.5f;
+        for (int i = 0; i < nombre; i++)
+        {
+            var t = transforms[i];
+            var cell = plan[i];
 
-            var pointEntree = new GameObject("PointEntree").transform;
-            pointEntree.SetParent(salleT, false);
-            pointEntree.localPosition = new Vector3(0f, 0.1f, -Taille * 0.5f + 1.5f);
+            if (Index(cell + Vector2Int.left) < 0) MurDroit(t, new Vector3(-h, 0f, 0f), Taille, MurBas, true);
+            if (Index(cell + Vector2Int.down) < 0)
+            {
+                if (i == 0) portes[0].Add(MurAvecPorte(t, new Vector3(0f, 0f, -h), false, "Porte depart"));
+                else MurDroit(t, new Vector3(0f, 0f, -h), Taille, MurBas, false);
+            }
 
-            var salle = salleT.gameObject.AddComponent<Salle>();
-            Champ(salle, "pointEntree", pointEntree);
-            Champ(salle, "porteEntree", porteEntree);
-            Champ(salle, "porteSortie", porteSortie);
-            salles[i] = salle;
-            porteEntree = porteSortie;
+            int droite = Index(cell + Vector2Int.right);
+            if (droite < 0) MurDroit(t, new Vector3(h, 0f, 0f), Taille, MurHaut, true);
+            else if (Relie(i, droite)) Partager(MurAvecPorte(t, new Vector3(h, 0f, 0f), true, "Porte vers " + noms[droite]), portes[i], portes[droite]);
+            else MurDroit(t, new Vector3(h, 0f, 0f), Taille, MurBas, true);
 
-            // Ennemis : difficulté qui monte d'une salle à l'autre.
+            int haut = Index(cell + Vector2Int.up);
+            if (haut < 0) MurDroit(t, new Vector3(0f, 0f, h), Taille, MurHaut, false);
+            else if (Relie(i, haut)) Partager(MurAvecPorte(t, new Vector3(0f, 0f, h), false, "Porte vers " + noms[haut]), portes[i], portes[haut]);
+            else MurDroit(t, new Vector3(0f, 0f, h), Taille, MurBas, false);
+        }
+
+        // Ennemis et objets : les culs-de-sac coûtent un combat mais gardent un objet.
+        for (int i = 0; i < nombre; i++)
+        {
+            var t = transforms[i];
             var ennemis = new GameObject("Ennemis").transform;
-            ennemis.SetParent(salleT, false);
+            ennemis.SetParent(t, false);
             switch (i)
             {
                 case 0:
                     Placer(corps, ennemis, new Vector3(-2f, 0f, 2f));
                     Placer(corps, ennemis, new Vector3(2f, 0f, 2f));
-                    PoserObjet(objetPrefab, salleT, new Vector3(0f, 0f, 3.5f), objets[1]);
+                    PoserObjet(objetPrefab, t, new Vector3(-3f, 0f, -3f), objets[1]);
                     break;
                 case 1:
+                    Placer(corps, ennemis, new Vector3(0f, 0f, 1f));
+                    Placer(distance, ennemis, new Vector3(3f, 0f, 3f));
+                    PoserObjet(objetPrefab, t, new Vector3(3.5f, 0f, -3.5f), objets[4]);
+                    break;
+                case 2:
                     Placer(corps, ennemis, new Vector3(-3f, 0f, 1f));
                     Placer(corps, ennemis, new Vector3(3f, 0f, 1f));
                     Placer(distance, ennemis, new Vector3(0f, 0f, 4f));
-                    PoserObjet(objetPrefab, salleT, new Vector3(-3.5f, 0f, -1f), objets[2]);
+                    PoserObjet(objetPrefab, t, new Vector3(-3.5f, 0f, -2f), objets[2]);
+                    break;
+                case 3:
+                    Placer(distance, ennemis, new Vector3(-3f, 0f, 3f));
+                    Placer(distance, ennemis, new Vector3(3f, 0f, 3f));
+                    PoserObjet(objetPrefab, t, new Vector3(3.5f, 0f, 3.5f), objets[3]);
                     break;
                 default:
                     Placer(corps, ennemis, new Vector3(0f, 0f, 1f));
                     Placer(distance, ennemis, new Vector3(-4f, 0f, 4f));
                     Placer(distance, ennemis, new Vector3(4f, 0f, 4f));
-                    PoserObjet(objetPrefab, salleT, new Vector3(-2f, 0f, 2.5f), objets[3]);
-                    PoserObjet(objetPrefab, salleT, new Vector3(2f, 0f, 2.5f), objets[4]);
                     break;
             }
-        }
 
-        var etage = niveau.gameObject.AddComponent<Etage>();
-        var so = new SerializedObject(etage);
-        var liste = so.FindProperty("salles");
-        liste.arraySize = nombre;
-        for (int i = 0; i < nombre; i++) liste.GetArrayElementAtIndex(i).objectReferenceValue = salles[i];
-        so.ApplyModifiedPropertiesWithoutUndo();
+            var salle = t.gameObject.AddComponent<Salle>();
+            var so = new SerializedObject(salle);
+            var lp = so.FindProperty("portes");
+            lp.arraySize = portes[i].Count;
+            for (int k = 0; k < portes[i].Count; k++) lp.GetArrayElementAtIndex(k).objectReferenceValue = portes[i][k];
+            so.ApplyModifiedPropertiesWithoutUndo();
+            salles[i] = salle;
+        }
 
         // Lutins (prefab et réglages de Dev A).
         var manager = new GameObject("LutinsManager").AddComponent<LutinsManager>();
@@ -295,23 +334,32 @@ public static class SalleTestBuilder
         Teinte(mur, hauteur > MurBas ? new Color(0.5f, 0.5f, 0.56f) : new Color(0.58f, 0.58f, 0.62f));
     }
 
-    // Mur bas le long de X à la position z, avec un passage au centre fermé par une barrière qui descend.
-    static Porte MurAvecPorte(Transform parent, float z, string nom)
+    // Mur bas centré sur « centre » (le long de Z si alongZ, sinon le long de X), avec un passage
+    // au milieu fermé par une barrière qui descend dans le sol.
+    static Porte MurAvecPorte(Transform parent, Vector3 centre, bool alongZ, string nom)
     {
         float cote = (Taille - Passage) * 0.5f;
-        MurDroit(parent, new Vector3(-(Passage + cote) * 0.5f, 0f, z), cote, MurBas, false);
-        MurDroit(parent, new Vector3((Passage + cote) * 0.5f, 0f, z), cote, MurBas, false);
+        Vector3 axe = alongZ ? Vector3.forward : Vector3.right;
+        MurDroit(parent, centre - axe * (Passage + cote) * 0.5f, cote, MurBas, alongZ);
+        MurDroit(parent, centre + axe * (Passage + cote) * 0.5f, cote, MurBas, alongZ);
 
         var porte = new GameObject(nom).transform;
         porte.SetParent(parent, false);
-        porte.localPosition = new Vector3(0f, 0f, z);
-        var battant = Primitive(PrimitiveType.Cube, "Barriere", porte, new Vector3(0f, MurBas * 0.5f, 0f), new Vector3(Passage, MurBas, Epaisseur * 0.8f), true);
+        porte.localPosition = centre;
+        var taille = alongZ ? new Vector3(Epaisseur * 0.8f, MurBas, Passage) : new Vector3(Passage, MurBas, Epaisseur * 0.8f);
+        var battant = Primitive(PrimitiveType.Cube, "Barriere", porte, new Vector3(0f, MurBas * 0.5f, 0f), taille, true);
         Teinte(battant, new Color(0.55f, 0.35f, 0.2f));
         var p = porte.gameObject.AddComponent<Porte>();
         Champ(p, "battant", battant.transform);
-        Champ(p, "ouverteAuDepart", true); // la salle la ferme au démarrage (sortie) ou au début du combat (entrée)
         Champ(p, "descente", MurBas + 0.1f);
         return p;
+    }
+
+    // Une porte entre deux salles appartient aux deux : elle se ferme pendant le combat de l'une ou de l'autre.
+    static void Partager(Porte porte, System.Collections.Generic.List<Porte> a, System.Collections.Generic.List<Porte> b)
+    {
+        a.Add(porte);
+        b.Add(porte);
     }
 
     static void Placer(GameObject prefab, Transform parent, Vector3 pos)
