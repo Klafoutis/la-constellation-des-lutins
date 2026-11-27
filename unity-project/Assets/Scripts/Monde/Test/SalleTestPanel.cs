@@ -44,9 +44,19 @@ public class SalleTestPanel : MonoBehaviour
 
     void AllerALaSalle(string mot)
     {
+        // Salle de ce type la plus proche du joueur 1 : celle de l'étage où il se trouve.
+        var m = LutinsManager.Instance;
+        if (m == null || m.Players.Count == 0) return;
+        Vector3 ici = m.Players[0].transform.position;
         Salle cible = null;
-        foreach (var s in salles) if (s != null && s.name.Contains(mot)) cible = s;
-        if (cible == null || LutinsManager.Instance == null) return;
+        float meilleure = float.MaxValue;
+        foreach (var s in salles)
+        {
+            if (s == null || !s.name.Contains(mot)) continue;
+            float d = (s.transform.position - ici).sqrMagnitude;
+            if (d < meilleure) { meilleure = d; cible = s; }
+        }
+        if (cible == null) return;
         Vector3 entree = cible.transform.position + new Vector3(0f, 0.1f, -4f);
         int i = 0;
         foreach (var p in LutinsManager.Instance.Players)
@@ -75,9 +85,22 @@ public class SalleTestPanel : MonoBehaviour
         GUILayout.BeginArea(new Rect(Screen.width - 560, 20, 540, 380), GUI.skin.box);
         foreach (var e in etages)
             if (e != null) GUILayout.Label($"Étage {e.Numero} · salles terminées : {e.SallesTerminees}", style);
+        // Seulement les salles de l'étage où se trouve le joueur 1 (sinon la liste déborde).
+        var lm = LutinsManager.Instance;
+        Etage etageActuel = null;
+        if (lm != null && lm.Players.Count > 0)
+        {
+            float best = float.MaxValue;
+            foreach (var s in salles)
+            {
+                if (s == null) continue;
+                float d = (s.transform.position - lm.Players[0].transform.position).sqrMagnitude;
+                if (d < best) { best = d; etageActuel = s.GetComponentInParent<Etage>(); }
+            }
+        }
         foreach (var s in salles)
         {
-            if (s == null) continue;
+            if (s == null || (etageActuel != null && s.GetComponentInParent<Etage>() != etageActuel)) continue;
             int vivants = 0;
             foreach (var e in s.GetComponentsInChildren<Ennemi>()) if (!e.EstMort) vivants++;
             string numero = s.NumeroSalle > 0 ? $" ({s.NumeroEtage}-{s.NumeroSalle})" : "";
