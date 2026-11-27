@@ -59,8 +59,9 @@ public class MenuLoot : MonoBehaviour
         var item = o.Objet;
         titreJoueur.text = $"Joueur {j.PlayerIndex}";
         nom.text = item.displayName;
-        infos.text = $"Poids {item.weight:0.#}   ·   {Capacite(item)}";
-        float total = j.TotalWeight + item.weight;
+        float poids = item.consommable ? 0f : item.weight * j.NextWeightMultiplier;
+        infos.text = $"Poids {poids:0.#}   ·   {Capacite(item)}";
+        float total = j.TotalWeight + poids;
         var palier = j.Settings.TierFor(total);
         string max = GameSettings.MaxWeight > 0f ? $" / {GameSettings.MaxWeight:0.#}" : "";
         string surcharge = GameSettings.MaxWeight > 0f && total > GameSettings.MaxWeight ? " · surchargé, encore plus lent" : "";
@@ -116,14 +117,41 @@ public class MenuLoot : MonoBehaviour
 
     static string Capacite(ItemData item)
     {
-        float v = item.effectValue;
-        switch (item.effect)
+        if (!string.IsNullOrEmpty(item.description)) return item.description;
+        var parties = new System.Collections.Generic.List<string>();
+        foreach (var m in item.TousLesEffets())
         {
-            case ItemEffect.MaxHealth: return $"+{v:0} vie max";
-            case ItemEffect.AttackDamage: return $"+{v:0} dégâts";
-            case ItemEffect.AttackSpeed: return $"+{v * 100f:0} % vitesse d'attaque";
-            case ItemEffect.FireDamage: return $"Feu +{v:0}";
-            default: return "Aucune capacité";
+            string t = TexteEffet(m.effect, m.value);
+            if (!string.IsNullOrEmpty(t)) parties.Add(t);
+        }
+        return parties.Count > 0 ? string.Join(", ", parties) : "Aucune capacité";
+    }
+
+    static string Signe(float v) => v >= 0f ? "+" : "−";
+
+    public static string TexteEffet(ItemEffect e, float v)
+    {
+        float a = Mathf.Abs(v);
+        switch (e)
+        {
+            case ItemEffect.MaxHealth: return $"{Signe(v)}{a:0} vie max";
+            case ItemEffect.AttackDamage: return $"{Signe(v)}{a:0} dégâts";
+            case ItemEffect.AttackSpeed: return $"{Signe(v)}{a * 100f:0} % vitesse d'attaque";
+            case ItemEffect.FireDamage: return "brûlure";
+            case ItemEffect.MoveSpeed: return $"{Signe(v)}{a * 100f:0} % vitesse";
+            case ItemEffect.AttackRange: return $"{Signe(v)}{a:0.#} portée";
+            case ItemEffect.AstralDot: return "magie astrale";
+            case ItemEffect.Heal: return $"rend {a:0} PV";
+            case ItemEffect.Growth: return "le lutin grandit";
+            case ItemEffect.WeightGain: return "objets suivants plus légers";
+            case ItemEffect.EnemyAttackSlow: return "ralentit les attaques ennemies";
+            case ItemEffect.Armor: return $"+{a:0} armure";
+            case ItemEffect.BombOnDodge: return "bombe à l'esquive";
+            case ItemEffect.Orbital: return "joyau protecteur";
+            case ItemEffect.CompanionPig: return "une vie en plus";
+            case ItemEffect.CompanionOwl: return "hibou protecteur";
+            case ItemEffect.FrostSlow: return "gel : ralentit les ennemis";
+            default: return null;
         }
     }
 
