@@ -9,10 +9,13 @@ using UnityEngine;
 public class Etage : MonoBehaviour
 {
     [SerializeField, Min(1)] int numero = 1;
+    [Tooltip("Où arrivent les lutins quand ils montent à cet étage")]
+    [SerializeField] Transform pointDeDepart;
 
     readonly List<Salle> terminees = new List<Salle>();
 
     public int Numero => numero;
+    public Vector3 PointDeDepart => pointDeDepart != null ? pointDeDepart.position : transform.position;
     public int SallesTerminees => terminees.Count;
     public IReadOnlyList<Salle> OrdreDesSallesTerminees => terminees;
 

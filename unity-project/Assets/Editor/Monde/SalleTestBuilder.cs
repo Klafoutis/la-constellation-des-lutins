@@ -25,6 +25,7 @@ public static class SalleTestBuilder
         var distance = PrefabDistance(projectile);
         var objetPrefab = PrefabObjetAuSol();
         var objets = ObjetsDeTest();
+        boss = PrefabBossProvisoire();
         BuildScene(corps, distance, objetPrefab, objets);
         AssetDatabase.SaveAssets();
         Debug.Log("Monde : prefabs des ennemis et scène Test_Salle construits.");
@@ -60,6 +61,35 @@ public static class SalleTestBuilder
         Teinte(corps, couleur);
         Primitive(PrimitiveType.Cube, "Nez", root.transform, new Vector3(0f, 1.05f, 0.4f), new Vector3(0.2f, 0.2f, 0.2f));
         return root;
+    }
+
+    static GameObject boss;
+
+    // BOSS PROVISOIRE de l'étage 1 : un gros ennemi corps à corps, lent, avec beaucoup de vie.
+    // Les vraies attaques de l'ogre sont à décider avec l'équipe ; ce prefab sera remplacé.
+    static GameObject PrefabBossProvisoire()
+    {
+        var root = new GameObject("Boss_Etage1_Provisoire");
+        var cc = root.AddComponent<CharacterController>();
+        cc.height = 2.6f;
+        cc.radius = 0.8f;
+        cc.center = new Vector3(0f, 1.3f, 0f);
+        cc.stepOffset = 0.3f;
+        var corps = Primitive(PrimitiveType.Capsule, "Corps", root.transform, new Vector3(0f, 1.3f, 0f), new Vector3(1.6f, 1.3f, 1.6f));
+        Teinte(corps, new Color(0.35f, 0.5f, 0.25f));
+        Primitive(PrimitiveType.Cube, "Nez", root.transform, new Vector3(0f, 2f, 0.8f), new Vector3(0.35f, 0.35f, 0.35f));
+        var e = root.AddComponent<EnnemiCorpsACorps>();
+        Champ(e, "rendu", corps.GetComponent<Renderer>());
+        Champ(e, "vieMax", 300f);
+        Champ(e, "degats", 20f);
+        Champ(e, "vitesse", 1.6f);
+        Champ(e, "portee", 2.4f);
+        Champ(e, "rayonCoup", 1.6f);
+        Champ(e, "dureePreparation", 0.9f);
+        Champ(e, "dureeRecuperation", 1.2f);
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, Dossier + "/Boss_Etage1_Provisoire.prefab");
+        Object.DestroyImmediate(root);
+        return prefab;
     }
 
     static GameObject PrefabCorpsACorps()
@@ -200,9 +230,10 @@ public static class SalleTestBuilder
         //     |
         //   Départ
         // Dans les salles 1 et 3, le joueur a le choix entre deux portes.
-        var plan = new[] { new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(0, 2) };
-        string[] noms = { "Salle 1", "Salle 2 (cul-de-sac)", "Salle 3", "Salle 4 (cul-de-sac)", "Salle 5" };
-        var liens = new[] { (0, 1), (0, 2), (2, 3), (2, 4) };
+        // Au bout : la salle du boss (0,3), avec l'étoile au mur et l'escalier vers l'étage 2.
+        var plan = new[] { new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(0, 2), new Vector2Int(0, 3) };
+        string[] noms = { "Salle 1", "Salle 2 (cul-de-sac)", "Salle 3", "Salle 4 (cul-de-sac)", "Salle 5", "Salle du boss" };
+        var liens = new[] { (0, 1), (0, 2), (2, 3), (2, 4), (4, 5) };
         int nombre = plan.Length;
 
         var salles = new Salle[nombre];
@@ -277,10 +308,13 @@ public static class SalleTestBuilder
                     Placer(distance, ennemis, new Vector3(3f, 0f, 3f));
                     PoserObjet(objetPrefab, t, new Vector3(3.5f, 0f, 3.5f), objets[3]);
                     break;
-                default:
+                case 4:
                     Placer(corps, ennemis, new Vector3(0f, 0f, 1f));
                     Placer(distance, ennemis, new Vector3(-4f, 0f, 4f));
                     Placer(distance, ennemis, new Vector3(4f, 0f, 4f));
+                    break;
+                default:
+                    Placer(boss, ennemis, new Vector3(-1.5f, 0f, 1.5f));
                     break;
             }
 
@@ -292,6 +326,14 @@ public static class SalleTestBuilder
             so.ApplyModifiedPropertiesWithoutUndo();
             salles[i] = salle;
         }
+
+        // Salle du boss : étoile au mur du fond, escalier vers l'étage 2 fermé tant que l'étoile n'est pas prise.
+        Champ(niveau.GetComponent<Etage>(), "pointDeDepart", spawn);
+        var salleEtage2 = ConstruireEtage2(corps, out var etage2);
+        var sortie = Escalier(transforms[nombre - 1], etage2);
+        EtoileAuMur(transforms[nombre - 1], sortie);
+
+        var toutesLesSalles = new System.Collections.Generic.List<Salle>(salles) { salleEtage2 };
 
         // Lutins (prefab et réglages de Dev A).
         var manager = new GameObject("LutinsManager").AddComponent<LutinsManager>();
@@ -311,11 +353,121 @@ public static class SalleTestBuilder
         var panneau = tests.AddComponent<SalleTestPanel>();
         var pso = new SerializedObject(panneau);
         var pl = pso.FindProperty("salles");
-        pl.arraySize = nombre;
-        for (int i = 0; i < nombre; i++) pl.GetArrayElementAtIndex(i).objectReferenceValue = salles[i];
+        pl.arraySize = toutesLesSalles.Count;
+        for (int i = 0; i < toutesLesSalles.Count; i++) pl.GetArrayElementAtIndex(i).objectReferenceValue = toutesLesSalles[i];
         pso.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
+    }
+
+    // ---------- Salle du boss et étage 2 ----------
+
+    // Escalier dans le coin de la salle du boss : 4 marches de 0,25 vers une plateforme de 1 de haut.
+    // Une barrière le bloque jusqu'à ce que l'étoile soit prise ; en haut, on passe à l'étage suivant.
+    static SortieEtage Escalier(Transform salle, Etage etageSuivant)
+    {
+        var plateforme = Primitive(PrimitiveType.Cube, "Plateforme escalier", salle, new Vector3(4.5f, 0.5f, 4.5f), new Vector3(2f, 1f, 2f), true);
+        Teinte(plateforme, new Color(0.6f, 0.55f, 0.45f));
+        // Les marches sont seulement visuelles : le lutin marche sur une rampe invisible posée dessus
+        // (le CharacterController accroche sur des marches étroites ; une pente de 27° passe sans problème).
+        for (int k = 0; k < 4; k++)
+        {
+            float hauteur = 0.25f * (k + 1);
+            var marche = Primitive(PrimitiveType.Cube, "Marche", salle, new Vector3(1.75f + 0.5f * k, hauteur * 0.5f, 4.5f), new Vector3(0.5f, hauteur, 2f));
+            Teinte(marche, new Color(0.6f, 0.55f, 0.45f));
+        }
+        var rampe = new GameObject("Rampe escalier (collision)").transform;
+        rampe.SetParent(salle, false);
+        rampe.localPosition = new Vector3(2.5f, 0.5f, 4.5f);
+        rampe.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(1f, 2f) * Mathf.Rad2Deg);
+        var col = rampe.gameObject.AddComponent<BoxCollider>();
+        col.size = new Vector3(Mathf.Sqrt(5f), 0.05f, 2f);
+        // Rambarde sur le côté ouvert des marches (on ne contourne pas la barrière).
+        var rambarde = Primitive(PrimitiveType.Cube, "Rambarde", salle, new Vector3(2.5f, 0.6f, 3.42f), new Vector3(2.2f, 1.2f, 0.15f), true);
+        Teinte(rambarde, new Color(0.5f, 0.5f, 0.56f));
+
+        var porteT = new GameObject("Barriere escalier").transform;
+        porteT.SetParent(salle, false);
+        porteT.localPosition = new Vector3(1.3f, 0f, 4.5f);
+        var battant = Primitive(PrimitiveType.Cube, "Barriere", porteT, new Vector3(0f, 0.5f, 0f), new Vector3(0.24f, 1f, 2f), true);
+        Teinte(battant, new Color(0.55f, 0.35f, 0.2f));
+        var porte = porteT.gameObject.AddComponent<Porte>();
+        Champ(porte, "battant", battant.transform);
+        Champ(porte, "descente", 1.1f);
+
+        var sortieT = new GameObject("Sortie etage").transform;
+        sortieT.SetParent(salle, false);
+        sortieT.localPosition = new Vector3(4.5f, 0f, 4.5f);
+        var sortie = sortieT.gameObject.AddComponent<SortieEtage>();
+        Champ(sortie, "barriere", porte);
+        Champ(sortie, "etageSuivant", etageSuivant);
+        return sortie;
+    }
+
+    // Étoile au mur du fond de la salle du boss. Visuel provisoire : deux losanges dorés superposés.
+    static void EtoileAuMur(Transform salle, SortieEtage sortie)
+    {
+        var etoileT = new GameObject("Etoile").transform;
+        etoileT.SetParent(salle, false);
+        etoileT.localPosition = new Vector3(0f, 1.8f, Taille * 0.5f - 0.35f);
+        var sphere = etoileT.gameObject.AddComponent<SphereCollider>();
+        sphere.isTrigger = true;
+        sphere.radius = 1f;
+
+        var visuel = new GameObject("Visuel").transform;
+        visuel.SetParent(etoileT, false);
+        for (int k = 0; k < 2; k++)
+        {
+            var branche = Primitive(PrimitiveType.Cube, "Branche", visuel, Vector3.zero, new Vector3(0.6f, 0.6f, 0.1f));
+            branche.transform.localRotation = Quaternion.Euler(0f, 0f, 45f * k);
+            Teinte(branche, new Color(1f, 0.85f, 0.3f));
+        }
+        var etoile = etoileT.gameObject.AddComponent<Etoile>();
+        Champ(etoile, "sortie", sortie);
+        Champ(etoile, "visuel", visuel);
+    }
+
+    // Petit étage 2 de test, à l'écart : un palier d'arrivée, puis une salle avec deux ennemis.
+    // Pas de chemin vers l'étage 1 : on ne peut pas redescendre.
+    static Salle ConstruireEtage2(GameObject corps, out Etage etage)
+    {
+        var racine = new GameObject("Etage 2").transform;
+        racine.localPosition = new Vector3(60f, 0f, 0f);
+        etage = racine.gameObject.AddComponent<Etage>();
+        Champ(etage, "numero", 2);
+
+        var palier = new GameObject("Arrivee").transform;
+        palier.SetParent(racine, false);
+        palier.localPosition = new Vector3(0f, 0f, -Taille * 0.5f - 3f);
+        Sol(palier, new Vector3(6f, 0.2f, 6f));
+        MurDroit(palier, new Vector3(-3f, 0f, 0f), 6f, MurBas, true);
+        MurDroit(palier, new Vector3(3f, 0f, 0f), 6f, MurHaut, true);
+        MurDroit(palier, new Vector3(0f, 0f, -3f), 6f, MurBas, false);
+        var arrivee = new GameObject("PointArrivee").transform;
+        arrivee.SetParent(palier, false);
+        arrivee.localPosition = new Vector3(0f, 0.1f, -0.5f);
+        Champ(etage, "pointDeDepart", arrivee);
+
+        var t = new GameObject("Etage 2 - Salle 1").transform;
+        t.SetParent(racine, false);
+        Sol(t, new Vector3(Taille, 0.2f, Taille));
+        float h = Taille * 0.5f;
+        MurDroit(t, new Vector3(-h, 0f, 0f), Taille, MurBas, true);
+        MurDroit(t, new Vector3(h, 0f, 0f), Taille, MurHaut, true);
+        MurDroit(t, new Vector3(0f, 0f, h), Taille, MurHaut, false);
+        var porte = MurAvecPorte(t, new Vector3(0f, 0f, -h), false, "Porte arrivee");
+        var ennemis = new GameObject("Ennemis").transform;
+        ennemis.SetParent(t, false);
+        Placer(corps, ennemis, new Vector3(-2f, 0f, 2f));
+        Placer(corps, ennemis, new Vector3(2f, 0f, 2f));
+
+        var salle = t.gameObject.AddComponent<Salle>();
+        var so = new SerializedObject(salle);
+        var lp = so.FindProperty("portes");
+        lp.arraySize = 1;
+        lp.GetArrayElementAtIndex(0).objectReferenceValue = porte;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return salle;
     }
 
     // ---------- Pièces du kit (provisoires) ----------
@@ -403,6 +555,7 @@ public static class SalleTestBuilder
         {
             case Object o: prop.objectReferenceValue = o; break;
             case float f: prop.floatValue = f; break;
+            case int n: prop.intValue = n; break;
             case bool b: prop.boolValue = b; break;
             case null: prop.objectReferenceValue = null; break;
         }
