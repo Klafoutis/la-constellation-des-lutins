@@ -158,6 +158,10 @@ public static class SalleTestBuilder
             Objet(dossierObjets, "test_lame_affutee", "Lame affûtée", 3f, ItemEffect.AttackDamage, 10f),
             Objet(dossierObjets, "test_plume_de_vent", "Plume de vent", 1f, ItemEffect.AttackSpeed, 0.2f),
             Objet(dossierObjets, "test_bouclier_de_pierre", "Bouclier de pierre", 5f, ItemEffect.MaxHealth, 40f),
+            // Objets vendus seulement par le marchand
+            Objet(dossierObjets, "test_cape_legere", "Cape légère", 1f, ItemEffect.MaxHealth, 10f),
+            Objet(dossierObjets, "test_marteau_de_fer", "Marteau de fer", 4f, ItemEffect.AttackDamage, 15f),
+            Objet(dossierObjets, "test_gemme_rapide", "Gemme rapide", 2f, ItemEffect.AttackSpeed, 0.3f),
         };
     }
 
@@ -231,9 +235,12 @@ public static class SalleTestBuilder
         //   Départ
         // Dans les salles 1 et 3, le joueur a le choix entre deux portes.
         // Au bout : la salle du boss (0,3), avec l'étoile au mur et l'escalier vers l'étage 2.
-        var plan = new[] { new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(0, 2), new Vector2Int(0, 3) };
-        string[] noms = { "Salle 1", "Salle 2 (cul-de-sac)", "Salle 3", "Salle 4 (cul-de-sac)", "Salle 5", "Salle du boss" };
-        var liens = new[] { (0, 1), (0, 2), (2, 3), (2, 4), (4, 5) };
+        // Depuis la salle 5 : la porte marquée du boss (en haut) ou la salle du marchand (à droite).
+        // Le marchand est dans une branche : on peut le rater, d'où la porte du boss marquée.
+        var plan = new[] { new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(0, 1), new Vector2Int(1, 1), new Vector2Int(0, 2), new Vector2Int(0, 3), new Vector2Int(1, 2) };
+        string[] noms = { "Salle 1", "Salle 2 (cul-de-sac)", "Salle 3", "Salle 4 (cul-de-sac)", "Salle 5", "Salle du boss", "Salle du marchand" };
+        var liens = new[] { (0, 1), (0, 2), (2, 3), (2, 4), (4, 5), (4, 6) };
+        const int iBoss = 5, iMarchand = 6;
         int nombre = plan.Length;
 
         var salles = new Salle[nombre];
@@ -313,8 +320,11 @@ public static class SalleTestBuilder
                     Placer(distance, ennemis, new Vector3(-4f, 0f, 4f));
                     Placer(distance, ennemis, new Vector3(4f, 0f, 4f));
                     break;
-                default:
+                case iBoss:
                     Placer(boss, ennemis, new Vector3(-1.5f, 0f, 1.5f));
+                    break;
+                case iMarchand:
+                    MarchandEtEtalage(t, objets);
                     break;
             }
 
@@ -330,8 +340,16 @@ public static class SalleTestBuilder
         // Salle du boss : étoile au mur du fond, escalier vers l'étage 2 fermé tant que l'étoile n'est pas prise.
         Champ(niveau.GetComponent<Etage>(), "pointDeDepart", spawn);
         var salleEtage2 = ConstruireEtage2(corps, out var etage2);
-        var sortie = Escalier(transforms[nombre - 1], etage2);
-        EtoileAuMur(transforms[nombre - 1], sortie);
+        var sortie = Escalier(transforms[iBoss], etage2);
+        EtoileAuMur(transforms[iBoss], sortie);
+
+        // Salle du marchand : pas de combat, ne compte pas dans le score.
+        var smso = new SerializedObject(salles[iMarchand]);
+        smso.FindProperty("compteDansLeScore").boolValue = false;
+        smso.ApplyModifiedPropertiesWithoutUndo();
+
+        // Porte du boss marquée : on sait qu'on peut encore explorer avant d'y entrer.
+        foreach (var p in portes[iBoss]) MarquerPorteDuBoss(p);
 
         var toutesLesSalles = new System.Collections.Generic.List<Salle>(salles) { salleEtage2 };
 
@@ -358,6 +376,70 @@ public static class SalleTestBuilder
         pso.ApplyModifiedPropertiesWithoutUndo();
 
         EditorSceneManager.SaveScene(scene, ScenePath);
+    }
+
+    // ---------- Marchand ----------
+
+    // Le marchand (à droite) et son étalage (à gauche), assez loin l'un de l'autre
+    // pour que le bouton d'attaque vise clairement l'un ou l'autre.
+    static void MarchandEtEtalage(Transform salle, ItemData[] stock)
+    {
+        var marchandT = new GameObject("Marchand").transform;
+        marchandT.SetParent(salle, false);
+        marchandT.localPosition = new Vector3(2.5f, 0f, 2.5f);
+        marchandT.localRotation = Quaternion.Euler(0f, 225f, 0f);
+        var corps = Primitive(PrimitiveType.Capsule, "Corps", marchandT, new Vector3(0f, 0.8f, 0f), new Vector3(0.9f, 0.8f, 0.9f));
+        Teinte(corps, new Color(0.3f, 0.45f, 0.75f));
+        var chapeau = Primitive(PrimitiveType.Cylinder, "Chapeau", marchandT, new Vector3(0f, 1.75f, 0f), new Vector3(0.7f, 0.15f, 0.7f));
+        Teinte(chapeau, new Color(0.55f, 0.35f, 0.2f));
+        var cap = marchandT.gameObject.AddComponent<CapsuleCollider>();
+        cap.center = new Vector3(0f, 0.8f, 0f);
+        cap.height = 1.6f;
+        cap.radius = 0.45f;
+        marchandT.gameObject.AddComponent<Marchand>();
+
+        var etalageT = new GameObject("Etalage").transform;
+        etalageT.SetParent(salle, false);
+        etalageT.localPosition = new Vector3(-2.5f, 0f, 2.5f);
+        var table = Primitive(PrimitiveType.Cube, "Table", etalageT, new Vector3(0f, 0.45f, 0f), new Vector3(2.4f, 0.9f, 1f), true);
+        Teinte(table, new Color(0.55f, 0.35f, 0.2f));
+        for (int k = 0; k < 3; k++)
+        {
+            var objet = Primitive(PrimitiveType.Cube, "Objet expose", etalageT, new Vector3(-0.7f + 0.7f * k, 1.05f, 0f), Vector3.one * 0.3f);
+            objet.transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
+            Teinte(objet, new Color(0.95f, 0.75f, 0.2f));
+        }
+        var zone = etalageT.gameObject.AddComponent<BoxCollider>();
+        zone.isTrigger = true;
+        zone.center = new Vector3(0f, 0.6f, 0f);
+        zone.size = new Vector3(2.8f, 1.2f, 1.6f);
+        var etalage = etalageT.gameObject.AddComponent<Etalage>();
+        var so = new SerializedObject(etalage);
+        var liste = so.FindProperty("stock");
+        liste.arraySize = stock.Length;
+        for (int i = 0; i < stock.Length; i++) liste.GetArrayElementAtIndex(i).objectReferenceValue = stock[i];
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    // Porte du boss : barrière rouge et panneau « Boss » au-dessus (provisoire, en attendant la créa).
+    static void MarquerPorteDuBoss(Porte porte)
+    {
+        var barriere = porte.transform.Find("Barriere");
+        if (barriere != null) Teinte(barriere.gameObject, new Color(0.75f, 0.2f, 0.2f));
+
+        var panneau = new GameObject("Panneau boss");
+        panneau.transform.SetParent(porte.transform, false);
+        panneau.transform.localPosition = new Vector3(0f, 2f, 0f);
+        panneau.transform.rotation = Quaternion.Euler(40f, 45f, 0f); // face à la caméra isométrique
+        var texte = panneau.AddComponent<TMPro.TextMeshPro>();
+        texte.text = "BOSS";
+        texte.fontSize = 6f;
+        texte.fontStyle = TMPro.FontStyles.Bold;
+        texte.alignment = TMPro.TextAlignmentOptions.Center;
+        texte.color = new Color(1f, 0.35f, 0.3f);
+        texte.outlineWidth = 0.2f;
+        texte.outlineColor = new Color32(30, 10, 10, 255);
+        texte.rectTransform.sizeDelta = new Vector2(4f, 1.5f);
     }
 
     // ---------- Salle du boss et étage 2 ----------
