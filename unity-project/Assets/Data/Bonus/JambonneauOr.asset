@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85837c9cd9f386c46988736e10426d29, type: 3}
+  m_Name: JambonneauOr
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  id: jambonneau_or
+  displayName: "Jambonneau dor\xE9"
+  icon: {fileID: 0}
+  weight: 3
+  effect: 10
+  effectValue: 0.12
+  categorie: 8
+  description: "Le lutin grandit encore ; les objets suivants p\xE8sent 15 % de moins"
+  autresEffets:
+  - effect: 11
+    value: -0.15
+  consommable: 0
+  modeleAuSol: {fileID: 7176096440762441444, guid: 51b185b774ae3214cb53bacd5a48949e, type: 3}
+  prefabEffet: {fileID: 0}
+  regles:
+    maxParPartie: 1
+    requis: {fileID: 11400000, guid: 795b6983c7df237458327e8cbae7339c, type: 2}
+    groupeExclusif: 
+    seulementSiBlesse: 0
+    rarete: 1

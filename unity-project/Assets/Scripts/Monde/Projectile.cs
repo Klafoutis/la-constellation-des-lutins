@@ -4,11 +4,25 @@ using UnityEngine;
 // (sauf pendant les frames d'invincibilité de l'esquive) et disparaît contre un mur.
 public class Projectile : MonoBehaviour
 {
+    // Projectiles en vol : le joyau orbital et le hibou s'en servent pour les détruire.
+    static readonly System.Collections.Generic.List<Projectile> actifs = new System.Collections.Generic.List<Projectile>();
+    public static System.Collections.Generic.IReadOnlyList<Projectile> Actifs => actifs;
+
     [SerializeField] float rayon = 0.25f;
     [SerializeField] float dureeDeVie = 4f;
 
     Vector3 vitesse;
     float degats;
+
+    void OnEnable() => actifs.Add(this);
+    void OnDisable() => actifs.Remove(this);
+
+    // Détruit le projectile sans blesser personne (joyau orbital, ailes du hibou).
+    public void Neutraliser()
+    {
+        vitesse = Vector3.zero;
+        Destroy(gameObject);
+    }
 
     public void Lancer(Vector3 vitesseInitiale, float degatsInfliges)
     {

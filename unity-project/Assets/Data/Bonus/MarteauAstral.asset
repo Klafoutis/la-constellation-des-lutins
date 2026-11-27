@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85837c9cd9f386c46988736e10426d29, type: 3}
+  m_Name: MarteauAstral
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  id: marteau_astral
+  displayName: Marteau astral
+  icon: {fileID: 0}
+  weight: 4
+  effect: 7
+  effectValue: 3
+  categorie: 0
+  description: "Arme astrale : +6 d\xE9g\xE2ts et magie astrale"
+  autresEffets:
+  - effect: 2
+    value: 6
+  - effect: 8
+    value: 3
+  consommable: 0
+  modeleAuSol: {fileID: 6697844061708386289, guid: bcca830ce8768b048869ec1047b256ef, type: 3}
+  prefabEffet: {fileID: 0}
+  regles:
+    maxParPartie: 1
+    requis: {fileID: 11400000, guid: fe8aa9729e5140741a4a958909111160, type: 2}
+    groupeExclusif: 
+    seulementSiBlesse: 0
+    rarete: 1

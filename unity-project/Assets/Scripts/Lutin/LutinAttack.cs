@@ -27,6 +27,16 @@ public class LutinAttack : MonoBehaviour
     // Pour l'animation et les sons : un coup d'épée part / le lutin interagit avec un objet.
     public event System.Action<LutinAttack> Attacked;
     public event System.Action<LutinAttack> Interacted;
+    // Un coup d'épée touche une cible (effets des objets : brûlure, gel, magie astrale…).
+    public event System.Action<LutinAttack, IDamageable, Collider> HitLanded;
+
+    public PlayerStats Stats => stats;
+    public Transform Sword => sword;
+
+    // Portée réelle, objets compris (huile de girafe, champignon du bras).
+    public float Reach => (stats != null ? stats.Settings : LutinSettings.Default).attackReach + RangeBonus;
+    public float Radius => (stats != null ? stats.Settings : LutinSettings.Default).attackRadius + RangeBonus * 0.5f;
+    float RangeBonus => stats != null ? Mathf.Max(0f, stats.GetEffectTotal(ItemEffect.AttackRange)) : 0f;
 
     // Balayage de l'épée fait par le code. LutinAnimator le coupe quand de vraies animations sont branchées.
     public bool ProceduralVisuals { get; set; } = true;
@@ -74,14 +84,15 @@ public class LutinAttack : MonoBehaviour
     void Attack()
     {
         var s = stats.Settings;
-        float speedBonus = Mathf.Max(0f, stats.GetEffectTotal(ItemEffect.AttackSpeed));
+        // Négatif possible (champignon du bras) : au pire 4 fois plus lent.
+        float speedBonus = Mathf.Max(-0.75f, stats.GetEffectTotal(ItemEffect.AttackSpeed));
         nextAttackTime = Time.time + s.attackCooldown / (1f + speedBonus);
         swingTimer = swingDuration;
         Attacked?.Invoke(this);
 
         float damage = s.attackDamage + stats.GetEffectTotal(ItemEffect.AttackDamage);
-        Vector3 center = transform.position + controller.Facing * s.attackReach;
-        int count = Physics.OverlapSphereNonAlloc(center, s.attackRadius, hits, hitLayers, QueryTriggerInteraction.Collide);
+        Vector3 center = transform.position + controller.Facing * Reach;
+        int count = Physics.OverlapSphereNonAlloc(center, Radius, hits, hitLayers, QueryTriggerInteraction.Collide);
 
         alreadyHit.Clear();
         for (int i = 0; i < count; i++)
@@ -89,6 +100,7 @@ public class LutinAttack : MonoBehaviour
             var target = hits[i].GetComponentInParent<IDamageable>();
             if (target == null || !alreadyHit.Add(target)) continue; // un seul coup par cible
             target.TakeHit(damage, stats);
+            HitLanded?.Invoke(this, target, hits[i]);
         }
     }
 
@@ -113,7 +125,7 @@ public class LutinAttack : MonoBehaviour
         var s = stats != null ? stats.Settings : LutinSettings.Default;
         Vector3 forward = controller != null ? controller.Facing : transform.forward;
         Gizmos.color = Color.red;
-        Gizmos.DrawWireSphere(transform.position + forward * s.attackReach, s.attackRadius);
+        Gizmos.DrawWireSphere(transform.position + forward * (stats != null ? Reach : s.attackReach), stats != null ? Radius : s.attackRadius);
         Gizmos.color = Color.cyan;
         Gizmos.DrawWireSphere(transform.position, s.interactRadius);
     }

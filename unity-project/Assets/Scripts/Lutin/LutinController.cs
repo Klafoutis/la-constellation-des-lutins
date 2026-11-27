@@ -1,11 +1,12 @@
 using UnityEngine;
 
-// Déplacement isométrique 8 directions (T15), esquive avec frames d'invincibilité (T18),
+// Déplacement isométrique 8 directions (T15), esquive avec frames d'invincibilité (T18) :
+// l'esquive est un rapetissement (le lutin rétrécit puis reprend sa taille en glissant),
 // effets du poids sur la vitesse et l'esquive (T20), mort et retour du lutin (T40).
 [RequireComponent(typeof(CharacterController), typeof(PlayerStats), typeof(LutinInput))]
 public class LutinController : MonoBehaviour
 {
-    [Tooltip("Modèle visuel du lutin (enfant) : tourne pendant la roulade, se couche à la mort")]
+    [Tooltip("Modèle visuel du lutin (enfant) : rapetisse pendant l'esquive, se couche à la mort")]
     [SerializeField] Transform visual;
 
     CharacterController body;
@@ -21,7 +22,9 @@ public class LutinController : MonoBehaviour
     float dodgeDuration;
     float dodgeSpeed;
     bool dodgeIsRoll;
+    float dodgeShrink = 1f;
     Vector3 dodgeDir;
+    Vector3 visualBaseScale = Vector3.one;
     float nextDodgeTime;
 
     public bool IsDodging => dodgeTimer > 0f;
@@ -31,8 +34,10 @@ public class LutinController : MonoBehaviour
     public float CurrentSpeed { get; private set; }
     public float DodgeDuration => dodgeDuration;
     public bool DodgeIsRoll => dodgeIsRoll;
+    // Taille visée au plus fort du rapetissement (sacoche de bombes, animation).
+    public float DodgeShrink => dodgeShrink;
 
-    // Visuels provisoires faits par le code (roulade, lutin couché à la mort).
+    // Visuels provisoires faits par le code (rapetissement, lutin couché à la mort).
     // LutinAnimator les coupe quand de vraies animations sont branchées.
     public bool ProceduralVisuals { get; set; } = true;
 
@@ -44,6 +49,7 @@ public class LutinController : MonoBehaviour
         body = GetComponent<CharacterController>();
         stats = GetComponent<PlayerStats>();
         input = GetComponent<LutinInput>();
+        if (visual != null) visualBaseScale = visual.localScale;
     }
 
     void OnEnable()
@@ -81,8 +87,12 @@ public class LutinController : MonoBehaviour
         }
         else
         {
-            horizontal = wish * stats.Settings.baseSpeed * tier.speedMultiplier
-                         * stats.Settings.OverloadSpeedFactor(stats.TotalWeight); // encore plus lent au-delà du maximum
+            // Malus du poids (palier + surcharge au-delà du maximum), annulé par le set d'armure complet.
+            float weightFactor = stats.ArmorSetComplete ? 1f
+                : tier.speedMultiplier * stats.Settings.OverloadSpeedFactor(stats.TotalWeight);
+            // Bonus de vitesse des objets (chaussures, poudre blanche…), jamais sous 30 % de la vitesse.
+            float bonus = Mathf.Max(0.3f, 1f + stats.GetEffectTotal(ItemEffect.MoveSpeed));
+            horizontal = wish * stats.Settings.baseSpeed * weightFactor * bonus;
             if (wish != Vector3.zero) facing = wish;
         }
 
@@ -141,6 +151,7 @@ public class LutinController : MonoBehaviour
         dodgeTimer = dodgeDuration;
         dodgeSpeed = tier.dodgeDistance / dodgeDuration;
         dodgeIsRoll = tier.roll;
+        dodgeShrink = Mathf.Clamp(tier.shrinkScale, 0.1f, 1f);
         nextDodgeTime = Time.time + dodgeDuration + tier.dodgeCooldown;
         stats.SetInvincible(tier.invincibleDuration);
         Dodged?.Invoke(this, stats.Tier);
@@ -149,18 +160,20 @@ public class LutinController : MonoBehaviour
     void EndDodge()
     {
         dodgeTimer = 0f;
-        if (visual != null && ProceduralVisuals) visual.localRotation = Quaternion.identity;
+        if (visual != null && ProceduralVisuals)
+        {
+            visual.localRotation = Quaternion.identity;
+            visual.localScale = visualBaseScale;
+        }
     }
 
-    // Roulade : le modèle fait un tour complet vers l'avant. Pas de côté : petit écrasement.
+    // Rapetissement : le lutin rétrécit très vite, puis reprend sa taille à la fin de l'esquive.
     void UpdateDodgeVisual()
     {
         if (visual == null || !ProceduralVisuals || !IsDodging) return;
         float t = 1f - dodgeTimer / dodgeDuration;
-        if (dodgeIsRoll)
-            visual.localRotation = Quaternion.Euler(360f * t, 0f, 0f);
-        else
-            visual.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * Mathf.PI) * 20f);
+        float k = t < 0.25f ? t / 0.25f : t > 0.7f ? (1f - t) / 0.3f : 1f; // rétrécit, reste petit, regrandit
+        visual.localScale = visualBaseScale * Mathf.Lerp(1f, dodgeShrink, Mathf.Clamp01(k));
     }
 
     void OnDied(PlayerStats _)

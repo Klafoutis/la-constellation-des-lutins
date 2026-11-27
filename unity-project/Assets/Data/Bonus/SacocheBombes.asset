@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85837c9cd9f386c46988736e10426d29, type: 3}
+  m_Name: SacocheBombes
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  id: sacoche_bombes
+  displayName: Sacoche de bombes
+  icon: {fileID: 0}
+  weight: 2
+  effect: 14
+  effectValue: 15
+  categorie: 4
+  description: "L\xE2che une bombe \xE0 chaque esquive (ne blesse pas l'autre joueur)"
+  autresEffets: []
+  consommable: 0
+  modeleAuSol: {fileID: 8190205003212982271, guid: 03294a331e9ac204f8258a36cd529952, type: 3}
+  prefabEffet: {fileID: 1391105750534342043, guid: 56a5d1087bb42c44f83b8c3a79223e7d, type: 3}
+  regles:
+    maxParPartie: 1
+    requis: {fileID: 0}
+    groupeExclusif: 
+    seulementSiBlesse: 0
+    rarete: 1
