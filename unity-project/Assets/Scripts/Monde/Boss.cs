@@ -5,15 +5,12 @@ using UnityEngine;
 //   - charge : une ligne au sol montre la direction, puis il fonce ; contre un mur, il reste sonné (moment pour taper) ;
 //   - anneau : il lance des projectiles tout autour de lui.
 // Sous 50 % de vie, il accélère et enchaîne deux anneaux. Plus de vie à deux joueurs.
-// À sa mort, l'étoile de l'étage descend (Etoile.Liberer).
+// À sa mort, la salle du boss se termine : l'étoile accrochée au mur peut être prise (Etoile).
 public class Boss : Ennemi
 {
     enum Etat { Attente, Ecrasement, PrepCharge, Charge, Anneau, Repos }
 
     [Header("Boss")]
-    [SerializeField] Etoile etoile;
-    [Tooltip("Où l'étoile descend à la mort du boss (coordonnées monde)")]
-    [SerializeField] Vector3 pointEtoile;
     [SerializeField] float rayonEcrasement = 4.5f;
     [SerializeField] float vitesseCharge = 15f;
     [SerializeField] float degatsEcrasement = 20f;
@@ -92,7 +89,6 @@ public class Boss : Ennemi
         disque.gameObject.SetActive(false);
         ligne.gameObject.SetActive(false);
         LutinCamera.Shake(0.8f);
-        if (etoile != null) etoile.Liberer(pointEtoile);
     }
 
     // Le pendentif à l'œil ralentit aussi le boss ; le gel ralentit ses déplacements.

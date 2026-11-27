@@ -68,7 +68,9 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     public float Vie => vie;
     public event Action<Ennemi> Mort;
 
-    protected float Degats => degats * Mathf.Max(0.1f, GameSettings.Difficulty);
+    // Difficulté = réglage du back-office × difficulté de l'étage (les étages hauts sont plus durs).
+    float facteurDifficulte = 1f;
+    protected float Degats => degats * facteurDifficulte;
     public EtatsEnnemi Etats => etats;
 
     // Gel : l'ennemi se déplace moins vite. Pendentif et gel : ses attaques durent plus longtemps.
@@ -78,7 +80,9 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     protected virtual void Awake()
     {
         corps = GetComponent<CharacterController>();
-        vie = vieMax * Mathf.Max(0.1f, GameSettings.Difficulty);
+        var etage = GetComponentInParent<Etage>();
+        facteurDifficulte = Mathf.Max(0.1f, GameSettings.Difficulty) * (etage != null ? etage.Difficulte : 1f);
+        vie = vieMax * facteurDifficulte;
         if (rendu == null) rendu = GetComponentInChildren<Renderer>();
         if (rendu != null) couleurBase = rendu.sharedMaterial.color;
         bloc = new MaterialPropertyBlock();
