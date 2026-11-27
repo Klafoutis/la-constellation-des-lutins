@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+// Une salle d'un étage (T36). Les salles forment un plan avec des embranchements (choix entre
+// deux portes, culs-de-sac) et on peut revenir en arrière dans l'étage autant qu'on veut.
+//
+// - Toutes les portes sont ouvertes, sauf celles d'une salle en combat.
+// - Quand un lutin vivant entre dans une salle pas encore faite, le combat démarre :
+//   RoomEntered(étage, salle), toutes ses portes se ferment, ses ennemis se réveillent,
+//   et le partenaire vivant resté dehors est amené à côté du premier lutin.
+// - Quand tous ses ennemis sont morts : RoomCleared(étage, salle) et ses portes se rouvrent.
+//   Dev A s'en sert pour la résurrection en duo, Dev C pour le score.
+// - Une salle terminée le reste : on la retraverse librement, les ennemis ne reviennent pas.
+// - Numéro de salle (score « étage-salle ») = rang de la salle parmi les salles terminées de
+//   l'étage : la 4e salle faite est la salle 4, quel que soit le chemin pris.
+// - Une salle sans ennemi (couloir, cul-de-sac avec un objet) est terminée dès qu'on y entre.
+//   Si elle ne doit pas compter dans le score, décocher « Compte dans le score ».
+public class Salle : MonoBehaviour
+{
+    public enum Etat { EnAttente, EnCombat, Terminee }
+
+    [Tooltip("Zone de la salle, en coordonnées locales : un lutin dedans démarre la salle")]
+    [SerializeField] Vector3 zoneCentre = new Vector3(0f, 1.5f, 0f);
+    [SerializeField] Vector3 zoneTaille = new Vector3(11f, 3f, 11f);
+    [Tooltip("Toutes les portes de la salle (fermées pendant son combat)")]
+    [SerializeField] Porte[] portes = new Porte[0];
+    [Tooltip("Décocher pour un couloir : la salle ne déclenche pas RoomEntered / RoomCleared")]
+    [SerializeField] bool compteDansLeScore = true;
+
+    readonly List<Ennemi> ennemis = new List<Ennemi>();
+    int ennemisVivants;
+    Etage etage;
+
+    public int NumeroEtage => etage != null ? etage.Numero : 1;
+    public int NumeroSalle { get; private set; }  // 0 tant que la salle n'a pas été commencée
+    public Etat EtatSalle { get; private set; } = Etat.EnAttente;
+    public bool CombatEnCours => EtatSalle == Etat.EnCombat;
+
+    public event Action<Salle> Demarree;
+    public event Action<Salle> Terminee;
+
+    void Awake()
+    {
+        etage = GetComponentInParent<Etage>();
+        GetComponentsInChildren(true, ennemis);
+        foreach (var e in ennemis)
+        {
+            e.Salle = this;
+            e.Mort += OnEnnemiMort;
+        }
+        ennemisVivants = ennemis.Count;
+    }
+
+    void Update()
+    {
+        if (EtatSalle != Etat.EnAttente) return;
+        var lutins = LutinsManager.Instance;
+        if (lutins == null) return;
+
+        foreach (var p in lutins.Players)
+        {
+            if (p != null && !p.IsDead && Contient(p.transform.position))
+            {
+                Demarrer(p);
+                return;
+            }
+        }
+    }
+
+    public bool Contient(Vector3 positionMonde)
+    {
+        var local = transform.InverseTransformPoint(positionMonde);
+        return new Bounds(zoneCentre, zoneTaille).Contains(local);
+    }
+
+    void Demarrer(PlayerStats premier)
+    {
+        EtatSalle = Etat.EnCombat;
+        if (compteDansLeScore)
+        {
+            NumeroSalle = etage != null ? etage.SallesTerminees + 1 : 1;
+            GameEvents.RaiseRoomEntered(NumeroEtage, NumeroSalle);
+        }
+
+        AmenerLePartenaire(premier);
+        Demarree?.Invoke(this);
+
+        if (ennemisVivants <= 0)
+        {
+            Terminer();
+            return;
+        }
+        foreach (var porte in portes) if (porte != null) porte.Fermer();
+        foreach (var e in ennemis) if (e != null && !e.EstMort) e.Reveiller();
+    }
+
+    // En duo, la salle démarre avec les deux lutins : le partenaire vivant resté dehors
+    // arrive à côté du premier, un peu vers le centre de la salle.
+    void AmenerLePartenaire(PlayerStats premier)
+    {
+        Vector3 versCentre = transform.position - premier.transform.position;
+        versCentre.y = 0f;
+        Vector3 cible = premier.transform.position + (versCentre.sqrMagnitude > 0.01f ? versCentre.normalized * 1.2f : Vector3.zero);
+
+        foreach (var p in LutinsManager.Instance.Players)
+        {
+            if (p == null || p == premier || p.IsDead || Contient(p.transform.position)) continue;
+            var controller = p.GetComponent<LutinController>();
+            if (controller != null) controller.Teleport(cible);
+        }
+    }
+
+    void OnEnnemiMort(Ennemi e)
+    {
+        ennemisVivants = Mathf.Max(0, ennemisVivants - 1);
+        if (ennemisVivants == 0 && EtatSalle == Etat.EnCombat) Terminer();
+    }
+
+    void Terminer()
+    {
+        EtatSalle = Etat.Terminee;
+        foreach (var porte in portes) if (porte != null) porte.Ouvrir();
+        if (compteDansLeScore)
+        {
+            if (etage != null) etage.SalleTerminee(this);
+            GameEvents.RaiseRoomCleared(NumeroEtage, NumeroSalle);
+        }
+        Terminee?.Invoke(this);
+    }
+
+    void OnDrawGizmos()
+    {
+        Gizmos.matrix = transform.localToWorldMatrix;
+        Gizmos.color = EtatSalle == Etat.EnCombat ? Color.red : EtatSalle == Etat.Terminee ? Color.green : new Color(0.3f, 0.8f, 1f);
+        Gizmos.DrawWireCube(zoneCentre, zoneTaille);
+    }
+}
