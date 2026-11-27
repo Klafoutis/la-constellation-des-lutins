@@ -53,6 +53,14 @@ public class LutinCamera : MonoBehaviour
         transform.SetPositionAndRotation(focus - rotation * Vector3.forward * distance, rotation);
     }
 
+    // Recadre d'un coup sur les lutins (ex. après le passage à l'étage suivant), sans glisser.
+    public void Recentrer()
+    {
+        hasFocus = false;
+        velocity = Vector3.zero;
+        heightVelocity = 0f;
+    }
+
     // Milieu des lutins vivants ; si tous sont morts, milieu de tous les lutins.
     bool TryGetTarget(out Vector3 target)
     {
