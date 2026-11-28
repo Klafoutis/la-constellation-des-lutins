@@ -33,7 +33,6 @@ public class LutinAttack : MonoBehaviour
 
     static readonly Collider[] hits = new Collider[32];
     readonly HashSet<IDamageable> alreadyHit = new HashSet<IDamageable>();
-    static readonly Quaternion swordRest = Quaternion.Euler(55f, 15f, 0f);
 
     public bool IsAttacking => phase != Phase.Aucune;
     // L'esquive est permise hors attaque, ou pendant la récupération d'un coup.
@@ -70,7 +69,7 @@ public class LutinAttack : MonoBehaviour
         stats = GetComponent<PlayerStats>();
         input = GetComponent<LutinInput>();
         controller = GetComponent<LutinController>();
-        if (sword != null) sword.localRotation = swordRest;
+        if (sword != null) sword.localRotation = CoupEpee.Repos;
     }
 
     void OnEnable() => stats.Died += OnDied;
@@ -282,20 +281,16 @@ public class LutinAttack : MonoBehaviour
     {
         phase = Phase.Aucune;
         timer = 0f;
-        if (sword != null && ProceduralVisuals) sword.localRotation = swordRest;
+        if (sword != null && ProceduralVisuals) sword.localRotation = CoupEpee.Repos;
     }
 
     // Visuel provisoire : l'épée balaie, alternativement de droite à gauche puis de gauche à droite ;
-    // le 3e coup part de plus haut.
+    // le 3e coup part de plus haut. Même balayage pour le petit gobelin à l'épée (CoupEpee).
     void UpdateSwingVisual(float w, float a)
     {
         if (sword == null || !ProceduralVisuals) return;
         if (phase == Phase.Recuperation) return; // l'épée reste en fin de balayage
-        float swing = Mathf.Clamp01(timer / (w + a));
-        swing = 1f - (1f - swing) * (1f - swing);
-        float from = combo == 1 ? -85f : 85f;
-        if (combo == 2) from = 110f;
-        sword.localRotation = Quaternion.Euler(combo == 2 ? 20f : 0f, Mathf.Lerp(from, -from, swing), 0f);
+        sword.localRotation = CoupEpee.Pose(combo, timer / (w + a));
     }
 
     void OnDrawGizmosSelected()

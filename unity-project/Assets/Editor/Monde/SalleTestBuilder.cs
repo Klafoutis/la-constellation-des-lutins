@@ -26,6 +26,8 @@ public static class SalleTestBuilder
         var objetPrefab = PrefabObjetAuSol();
         var objets = ObjetsDeTest();
         boss = PrefabBossProvisoire();
+        // Ennemis des étages 2 et 3 (prefabs existants gardés tels quels).
+        bestiaires = new[] { null, Etage2Builder.Creer(), Etage3Builder.Creer() };
         BuildScene(corps, distance, objetPrefab, objets);
         AssetDatabase.SaveAssets();
         Debug.Log("Monde : prefabs des ennemis et scène Test_Salle construits.");
@@ -64,6 +66,7 @@ public static class SalleTestBuilder
     }
 
     static GameObject boss;
+    static BestiaireEtage[] bestiaires; // index = numéro d'étage - 1 (null = ennemis de l'étage 1)
 
     // BOSS PROVISOIRE de l'étage 1 : un gros ennemi corps à corps, lent, avec beaucoup de vie.
     // Les vraies attaques de l'ogre sont à décider avec l'équipe ; ce prefab sera remplacé.
@@ -191,8 +194,8 @@ public static class SalleTestBuilder
     // ---------- Scène ----------
 
     // Description d'un étage : plan en cases de salle, portes, et contenu de chaque salle.
-    // Les ennemis des étages 2 et 3 sont PROVISOIRES (mêmes types que l'étage 1, plus nombreux et plus durs) :
-    // le bestiaire de chaque étage reste à décider avec l'équipe, comme les boss.
+    // Étage 2 : les 4 gobelins (Etage2Builder). Étage 3 : les 4 lutins steampunk (Etage3Builder).
+    // Les boss des étages 2 et 3 restent à décider avec l'équipe.
     class PlanEtage
     {
         public int numero;
@@ -203,7 +206,17 @@ public static class SalleTestBuilder
         public int iBoss, iMarchand;
         public int[] corps, distance; // nombre d'ennemis de chaque type, par salle
         public int[] objet;          // objet posé dans la salle (index dans les objets de test, -1 = aucun)
+        public Escouade[] escouades; // étages 2 et 3 : ennemis de l'étage dans chaque salle (null = aucun)
     }
+
+    // Nombre d'ennemis de chaque type du bestiaire de l'étage dans une salle (même ordre que BestiaireEtage.types).
+    // Étage 2 : épée, épines, pavés, fioles. Étage 3 : électrique, fusil, canon, grenades.
+    struct Escouade
+    {
+        public int[] nombres;
+        public Escouade(params int[] nombres) { this.nombres = nombres; }
+    }
+    static Escouade E(params int[] nombres) => new Escouade(nombres);
 
     // Étage 1 :            Boss
     //                        |
@@ -235,8 +248,19 @@ public static class SalleTestBuilder
         noms = new[] { "Salle 1", "Salle 2", "Salle 3 (cul-de-sac)", "Salle 4", "Salle 5", "Salle du boss", "Salle du marchand" },
         liens = new[] { (0, 1), (1, 2), (1, 3), (3, 6), (3, 4), (4, 5) },
         iBoss = 5, iMarchand = 6,
-        corps = new[] { 2, 2, 1, 2, 2, 0, 0 },
-        distance = new[] { 1, 1, 2, 1, 2, 0, 0 },
+        // Bestiaire de l'étage 2 : uniquement les gobelins (épée, épines, pavés, fioles).
+        corps = new[] { 0, 0, 0, 0, 0, 0, 0 },
+        distance = new[] { 0, 0, 0, 0, 0, 0, 0 },
+        escouades = new[]
+        {
+            E(2, 0, 0, 1), // Salle 1 : découverte (épées + une fiole)
+            E(1, 1, 1, 0), // Salle 2 : premier gros à épines et premier lanceur de pavés
+            E(1, 0, 1, 2), // Salle 3 (cul-de-sac, objet) : beaucoup de tirs en cloche
+            E(2, 1, 0, 1), // Salle 4
+            E(1, 1, 1, 1), // Salle 5 : un de chaque avant le boss
+            E(0, 0, 0, 0), // boss
+            E(0, 0, 0, 0), // marchand
+        },
         objet = new[] { -1, -1, 4, -1, -1, -1, -1 },
     };
 
@@ -249,8 +273,19 @@ public static class SalleTestBuilder
         noms = new[] { "Salle 1", "Salle 2", "Salle 3 (cul-de-sac)", "Salle 4", "Salle 5", "Salle du boss", "Salle du marchand" },
         liens = new[] { (0, 1), (1, 2), (1, 3), (3, 4), (3, 6), (4, 5) },
         iBoss = 5, iMarchand = 6,
-        corps = new[] { 2, 2, 2, 2, 3, 0, 0 },
-        distance = new[] { 1, 2, 2, 2, 2, 0, 0 },
+        // Bestiaire de l'étage 3 : uniquement les lutins steampunk (électrique, fusil, canon, grenades).
+        corps = new[] { 0, 0, 0, 0, 0, 0, 0 },
+        distance = new[] { 0, 0, 0, 0, 0, 0, 0 },
+        escouades = new[]
+        {
+            E(2, 1, 0, 0), // Salle 1 : électriques + un fusil
+            E(1, 1, 1, 0), // Salle 2 : premier canon
+            E(1, 0, 1, 2), // Salle 3 (cul-de-sac, objet) : grenades et canon
+            E(2, 1, 0, 1), // Salle 4
+            E(1, 1, 1, 1), // Salle 5 : un de chaque avant le boss
+            E(0, 0, 0, 0), // boss
+            E(0, 0, 0, 0), // marchand
+        },
         objet = new[] { -1, -1, 1, -1, -1, -1, -1 },
     };
 
@@ -394,6 +429,8 @@ public static class SalleTestBuilder
             ennemis.SetParent(t, false);
             for (int k = 0; k < plan.corps[i]; k++) Placer(corps, ennemis, placesCorps[k % placesCorps.Length]);
             for (int k = 0; k < plan.distance[i]; k++) Placer(distance, ennemis, placesDistance[k % placesDistance.Length]);
+            var bestiaire = bestiaires != null && plan.numero - 1 < bestiaires.Length ? bestiaires[plan.numero - 1] : null;
+            if (plan.escouades != null && bestiaire != null) PlacerEscouade(bestiaire, plan.escouades[i], ennemis);
             if (i == plan.iBoss) Placer(boss, ennemis, new Vector3(-1.5f, 0f, 1.5f));
             if (i == plan.iMarchand) MarchandEtEtalage(t, objets);
             if (plan.objet[i] >= 0) PoserObjet(objetPrefab, t, new Vector3(-3.5f, 0f, -3.5f), objets[plan.objet[i]]);
@@ -602,6 +639,16 @@ public static class SalleTestBuilder
     {
         a.Add(porte);
         b.Add(porte);
+    }
+
+    // Ennemis d'un étage dans une salle, chaque type à ses places (voir Etage2Builder / Etage3Builder).
+    static void PlacerEscouade(BestiaireEtage bestiaire, Escouade escouade, Transform ennemis)
+    {
+        for (int type = 0; type < escouade.nombres.Length && type < bestiaire.types.Length; type++)
+        {
+            var places = bestiaire.places[type];
+            for (int k = 0; k < escouade.nombres[type]; k++) Placer(bestiaire.types[type], ennemis, places[k % places.Length]);
+        }
     }
 
     static void Placer(GameObject prefab, Transform parent, Vector3 pos)

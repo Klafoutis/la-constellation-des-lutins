@@ -31,6 +31,8 @@ public class Salle : MonoBehaviour
     [SerializeField] Coffre coffreEnFin;
     [Tooltip("Position du coffre, en coordonnées locales de la salle")]
     [SerializeField] Vector3 positionCoffre = Vector3.zero;
+    [Tooltip("Chance que le coffre apparaisse quand la salle est terminée (0,3 = 30 %)")]
+    [SerializeField, Range(0f, 1f)] float chanceCoffre = 0.3f;
 
     readonly List<Ennemi> ennemis = new List<Ennemi>();
     int ennemisVivants;
@@ -130,7 +132,7 @@ public class Salle : MonoBehaviour
             if (etage != null) etage.SalleTerminee(this);
             GameEvents.RaiseRoomCleared(NumeroEtage, NumeroSalle);
         }
-        if (coffreEnFin != null && ennemis.Count > 0)
+        if (coffreEnFin != null && ennemis.Count > 0 && UnityEngine.Random.value < chanceCoffre)
         {
             var c = Instantiate(coffreEnFin, transform.TransformPoint(positionCoffre), transform.rotation, transform);
             c.Apparaitre();
