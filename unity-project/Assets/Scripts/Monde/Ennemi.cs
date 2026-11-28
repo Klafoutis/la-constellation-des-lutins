@@ -4,7 +4,7 @@ using UnityEngine;
 // Base des ennemis (T29) : points de vie, déplacement, attaque annoncée, mort.
 // Cycle d'une attaque : Approche → Préparation (l'ennemi s'arrête et clignote : le joueur voit
 // venir le coup et peut esquiver) → Attaque → Récupération → Approche…
-// Les deux types de l'étage 1 (corps à corps, à distance) héritent de cette classe.
+// Les deux types de l'étage 1 (corps à corps, à distance) et les gobelins de l'étage 2 héritent de cette classe.
 // La vie et les dégâts sont multipliés par GameSettings.Difficulty (back-office).
 // Objets bonus : le gel (EtatsEnnemi) ralentit déplacement et attaques ; le pendentif à l'œil
 // ralentit les attaques de tous les ennemis (EffetsBonus.RalentissementAttaquesEnnemis).
@@ -71,6 +71,8 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     // Difficulté = réglage du back-office × difficulté de l'étage (les étages hauts sont plus durs).
     float facteurDifficulte = 1f;
     protected float Degats => degats * facteurDifficulte;
+    // Pour les dégâts propres à un ennemi (contact, poison…) : même difficulté que Degats.
+    protected float FacteurDifficulte => facteurDifficulte;
     public EtatsEnnemi Etats => etats;
 
     // Gel : l'ennemi se déplace moins vite. Pendentif et gel : ses attaques durent plus longtemps.
@@ -233,19 +235,39 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
         transform.rotation = Quaternion.RotateTowards(transform.rotation, voulu, vitesseRotation * Time.deltaTime);
     }
 
-    void Changer(Phase nouvelle, float duree)
+    protected void Changer(Phase nouvelle, float duree)
     {
         phase = nouvelle;
         minuteur = duree;
     }
 
-    bool Ecoule()
+    protected bool Ecoule()
     {
         minuteur -= Time.deltaTime;
         return minuteur <= 0f;
     }
 
     protected static Vector3 Plat(Vector3 v) { v.y = 0f; return v; }
+
+    // Blesse les lutins vivants dans un disque autour de centre (sauf pendant l'esquive ou juste après un coup).
+    // dejaTouches (facultatif) : un lutin déjà dedans n'est pas touché une 2e fois. Vrai si quelqu'un est touché.
+    protected bool BlesserLutinsAutour(Vector3 centre, float rayon, float degatsCoup, System.Collections.Generic.HashSet<PlayerStats> dejaTouches = null)
+    {
+        var m = LutinsManager.Instance;
+        if (m == null) return false;
+        bool touche = false;
+        foreach (var p in m.Players)
+        {
+            if (p == null || p.IsDead || p.IsInvincible) continue;
+            Vector3 d = p.transform.position - centre;
+            if (Mathf.Abs(d.y) > Hauteur) continue;
+            if (Plat(d).magnitude > rayon + 0.35f) continue; // 0,35 ≈ rayon d'un lutin
+            if (dejaTouches != null && !dejaTouches.Add(p)) continue;
+            p.TakeDamage(degatsCoup, transform.position);
+            touche = true;
+        }
+        return touche;
+    }
 
     // Clignote en jaune pendant la préparation, en blanc quand il est touché.
     void MettreAJourCouleur()
