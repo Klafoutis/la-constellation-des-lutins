@@ -2,7 +2,8 @@ using TMPro;
 using UnityEngine;
 
 // Chiffre de dégâts qui monte au-dessus d'un ennemi puis disparaît (provisoire, en attendant la créa).
-// Couleurs : blanc = coup d'épée, orange = brûlure, violet = astral, bleu = glace, jaune = bombe / joyau.
+// Couleurs : blanc = coup d'épée, orange = brûlure, violet = astral, bleu = glace, jaune = bombe / joyau,
+// vert = poison (sur un lutin, fioles de l'étage 2).
 public class NombreDeDegats : MonoBehaviour
 {
     public static readonly Color CouleurCoup = Color.white;
@@ -10,6 +11,7 @@ public class NombreDeDegats : MonoBehaviour
     public static readonly Color CouleurAstral = new Color(0.75f, 0.5f, 1f);
     public static readonly Color CouleurGlace = new Color(0.55f, 0.85f, 1f);
     public static readonly Color CouleurBombe = new Color(1f, 0.85f, 0.3f);
+    public static readonly Color CouleurPoison = new Color(0.55f, 0.95f, 0.3f);
 
     // Mettre à faux pour couper tous les chiffres (ex. si la borne rame).
     public static bool Actif = true;

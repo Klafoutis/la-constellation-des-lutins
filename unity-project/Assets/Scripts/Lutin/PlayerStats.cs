@@ -59,6 +59,7 @@ public class PlayerStats : MonoBehaviour
     public event Action<PlayerStats, float> DamageAvoided; // dégâts évités grâce à l'esquive ou l'armure
     public event Action<PlayerStats> ArmorBroken;          // un point d'armure vient de se briser
     public event Action<PlayerStats, ItemData> ItemUsed;   // objet consommable utilisé (potion)
+    public event Action<PlayerStats, float> HealthLost;    // vie perdue sans coup (poison) : pas de recul ni d'animation
 
     // Appelé juste avant la mort : si un abonné renvoie vrai, le lutin est sauvé (cochon).
     public event Func<PlayerStats, bool> SaveFromDeath;
@@ -211,6 +212,20 @@ public class PlayerStats : MonoBehaviour
         hurtUntil = Time.time + Settings.hurtInvulnTime;
         SetInvincible(Settings.hurtInvulnTime);
         Damaged?.Invoke(this, amount);
+        StatsChanged?.Invoke(this);
+        if (health <= 0f) Die();
+    }
+
+    // Perte de vie directe, sans coup (poison des fioles de l'étage 2) : ni recul, ni clignotement,
+    // ni invincibilité ; l'esquive et l'armure ne la bloquent pas. canKill = faux : s'arrête à 1 PV.
+    public void LoseHealth(float amount, bool canKill)
+    {
+        if (IsDead || amount <= 0f) return;
+        float floor = canKill ? 0f : Mathf.Min(1f, health);
+        float lost = Mathf.Min(amount, health - floor);
+        if (lost <= 0f) return;
+        health -= lost;
+        HealthLost?.Invoke(this, lost);
         StatsChanged?.Invoke(this);
         if (health <= 0f) Die();
     }
