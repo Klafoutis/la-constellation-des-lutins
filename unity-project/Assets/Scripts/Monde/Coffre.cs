@@ -1,8 +1,10 @@
 using UnityEngine;
 
 // Coffre (repris d'ExemplePF) : apparaît à la fin d'une salle (Salle.coffreEnFin) avec un petit rebond.
-// À l'ouverture, il donne un objet tiré au sort dans la table de bonus (règles de TirageBonus) :
-// une potion est bue tout de suite, les autres objets passent par le menu « Prendre / Laisser ».
+// N'apparaît pas à chaque fois : Salle.chanceCoffre (30 % par défaut).
+// À l'ouverture, il fait tomber par terre, devant lui, un objet tiré au sort dans la table de bonus
+// (règles de TirageBonus). On le ramasse ensuite comme n'importe quel objet au sol (ObjetAuSol :
+// menu « Prendre / Laisser », potion bue directement).
 [RequireComponent(typeof(SphereCollider))]
 public class Coffre : MonoBehaviour, IInteractable
 {
@@ -59,18 +61,9 @@ public class Coffre : MonoBehaviour, IInteractable
             Annonce.Afficher(haut, "Vide…", Color.gray);
             return;
         }
-        if (item.consommable)
-        {
-            TirageBonus.NoterApparu(item);
-            player.AddItem(item);
-            TirageBonus.NoterPris(item);
-            Annonce.Afficher(haut, $"{item.displayName} : +{item.Valeur(ItemEffect.Heal):0} PV", new Color(0.5f, 1f, 0.6f));
-            return;
-        }
-        // L'objet sort du coffre, posé devant lui, et le menu s'ouvre tout de suite.
+        // L'objet sort du coffre et tombe par terre devant lui (dans la salle, déjà terminée).
         if (objetAuSol == null) return;
-        var o = Instantiate(objetAuSol, transform.position + transform.forward * 1.2f, Quaternion.identity);
+        var o = Instantiate(objetAuSol, transform.position + transform.forward * 1.2f, Quaternion.identity, transform.parent);
         o.Definir(item);
-        MenuLoot.Ouvrir(o, player);
     }
 }
