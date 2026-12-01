@@ -4,7 +4,7 @@ using UnityEngine;
 // - Fermé (barrière) tant que l'étoile n'a pas été prise.
 // - Quand un lutin vivant arrive en haut de l'escalier, les lutins passent à l'étage suivant :
 //   ils arrivent à son point de départ, et on ne peut plus redescendre (pas de retour à l'étage d'avant).
-// - S'il n'y a pas d'étage suivant (dernier étage jouable, l'étage 3 pour le pitch) : RunWon.
+// - S'il n'y a pas d'étage suivant (dernier étage jouable, l'étage 4) : RunWon.
 public class SortieEtage : MonoBehaviour
 {
     [Tooltip("Barrière qui bloque l'escalier tant que l'étoile n'est pas prise")]
