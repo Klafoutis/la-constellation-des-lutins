@@ -26,8 +26,8 @@ public static class SalleTestBuilder
         var objetPrefab = PrefabObjetAuSol();
         var objets = ObjetsDeTest();
         boss = PrefabBossProvisoire();
-        // Ennemis des étages 1, 2 et 3 (prefabs existants gardés tels quels).
-        bestiaires = new[] { Etage1Builder.Creer(), Etage2Builder.Creer(), Etage3Builder.Creer() };
+        // Ennemis des étages 1 à 4 (prefabs existants gardés tels quels).
+        bestiaires = new[] { Etage1Builder.Creer(), Etage2Builder.Creer(), Etage3Builder.Creer(), Etage4Builder.Creer() };
         BuildScene(corps, distance, objetPrefab, objets);
         AssetDatabase.SaveAssets();
         Debug.Log("Monde : prefabs des ennemis et scène Test_Salle construits.");
@@ -195,7 +195,7 @@ public static class SalleTestBuilder
 
     // Description d'un étage : plan en cases de salle, portes, et contenu de chaque salle.
     // Étage 1 : élémentaire de feu et statues (Etage1Builder). Étage 2 : les 4 gobelins (Etage2Builder).
-    // Étage 3 : les 4 lutins steampunk (Etage3Builder).
+    // Étage 3 : les 4 lutins steampunk (Etage3Builder). Étage 4 (dernier) : mages et soldat divin (Etage4Builder).
     // Les boss des étages 2 et 3 restent à décider avec l'équipe.
     class PlanEtage
     {
@@ -212,7 +212,7 @@ public static class SalleTestBuilder
 
     // Nombre d'ennemis de chaque type du bestiaire de l'étage dans une salle (même ordre que BestiaireEtage.types).
     // Étage 1 : feu, bouclier, deux épées, lance-pierre. Étage 2 : épée, épines, pavés, fioles.
-    // Étage 3 : électrique, fusil, canon, grenades.
+    // Étage 3 : électrique, fusil, canon, grenades. Étage 4 : grimoire, lance, baguette, bâton.
     struct Escouade
     {
         public int[] nombres;
@@ -302,6 +302,31 @@ public static class SalleTestBuilder
         objet = new[] { -1, -1, 1, -1, -1, -1, -1 },
     };
 
+    // Étage 4 (dernier) : Départ → Salle 1 → Salle 2, qui mène au cul-de-sac (Salle 3, à droite) ou à la Salle 4 (en haut).
+    //           Salle 4 → Marchand (à droite) ou Salle 5 (à gauche) → Boss. En haut de l'escalier : victoire.
+    static PlanEtage PlanEtage4() => new PlanEtage
+    {
+        numero = 4, difficulte = 1.9f,
+        cases = new[] { V(0, 0), V(0, 1), V(1, 1), V(0, 2), V(-1, 2), V(-1, 3), V(1, 2) },
+        noms = new[] { "Salle 1", "Salle 2", "Salle 3 (cul-de-sac)", "Salle 4", "Salle 5", "Salle du boss", "Salle du marchand" },
+        liens = new[] { (0, 1), (1, 2), (1, 3), (3, 4), (3, 6), (4, 5) },
+        iBoss = 5, iMarchand = 6,
+        // Bestiaire de l'étage 4 : mages (grimoire, baguette, bâton) et soldat divin à la lance.
+        corps = new[] { 0, 0, 0, 0, 0, 0, 0 },
+        distance = new[] { 0, 0, 0, 0, 0, 0, 0 },
+        escouades = new[]
+        {
+            E(1, 0, 0, 1), // Salle 1 : découverte (grimoire + bâton)
+            E(1, 1, 1, 0), // Salle 2 : premier soldat et première zone astrale
+            E(2, 0, 1, 0), // Salle 3 (cul-de-sac, objet) : beaucoup de sorts
+            E(1, 1, 1, 1), // Salle 4
+            E(2, 1, 1, 1), // Salle 5 : la plus dure avant le boss
+            E(0, 0, 0, 0), // boss
+            E(0, 0, 0, 0), // marchand
+        },
+        objet = new[] { -1, -1, 3, -1, -1, -1, -1 },
+    };
+
     static Vector2Int V(int x, int z) => new Vector2Int(x, z);
 
     static void BuildScene(GameObject corps, GameObject distance, GameObject objetPrefab, ItemData[] objets)
@@ -321,15 +346,15 @@ public static class SalleTestBuilder
         cam.AddComponent<AudioListener>();
         cam.AddComponent<LutinCamera>();
 
-        // Les trois étages, côte à côte dans la scène (aucun chemin de l'un à l'autre, sauf l'escalier).
-        var plans = new[] { PlanEtage1(), PlanEtage2(), PlanEtage3() };
+        // Les quatre étages, côte à côte dans la scène (aucun chemin de l'un à l'autre, sauf l'escalier).
+        var plans = new[] { PlanEtage1(), PlanEtage2(), PlanEtage3(), PlanEtage4() };
         var etages = new Etage[plans.Length];
         var sallesBoss = new Transform[plans.Length];
         var toutesLesSalles = new System.Collections.Generic.List<Salle>();
         for (int e = 0; e < plans.Length; e++)
             etages[e] = ConstruireEtage(plans[e], new Vector3(e * 80f, 0f, 0f), corps, distance, objetPrefab, objets, toutesLesSalles, out sallesBoss[e]);
 
-        // Escaliers : étage 1 → 2 → 3. En haut de l'escalier de l'étage 3 : RunWon (fin pour le pitch).
+        // Escaliers : étage 1 → 2 → 3 → 4. En haut de l'escalier de l'étage 4 (dernier) : RunWon.
         for (int e = 0; e < plans.Length; e++)
         {
             var sortie = Escalier(sallesBoss[e], e + 1 < plans.Length ? etages[e + 1] : null);
