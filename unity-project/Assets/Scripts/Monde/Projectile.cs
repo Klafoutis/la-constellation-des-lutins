@@ -2,6 +2,8 @@ using UnityEngine;
 
 // Projectile des ennemis à distance : vole en ligne droite, blesse le premier lutin touché
 // (sauf pendant les frames d'invincibilité de l'esquive) et disparaît contre un mur.
+// Un composant IEffetLutin sur le même objet (sorts de l'étage 4) ajoute un effet au lutin touché,
+// sauf si un point d'armure a bloqué le coup.
 public class Projectile : MonoBehaviour
 {
     // Projectiles en vol : le joyau orbital et le hibou s'en servent pour les détruire.
@@ -13,7 +15,9 @@ public class Projectile : MonoBehaviour
 
     Vector3 vitesse;
     float degats;
+    IEffetLutin effet;
 
+    void Awake() => effet = GetComponent<IEffetLutin>();
     void OnEnable() => actifs.Add(this);
     void OnDisable() => actifs.Remove(this);
 
@@ -44,7 +48,9 @@ public class Projectile : MonoBehaviour
             if (lutin != null)
             {
                 if (lutin.IsInvincible) { transform.position += pas; return; } // esquivé : il passe à travers
+                bool bloqueParArmure = lutin.Armor >= 1f;
                 lutin.TakeDamage(degats, transform.position);
+                if (effet != null && !bloqueParArmure) effet.Appliquer(lutin);
                 Destroy(gameObject);
                 return;
             }

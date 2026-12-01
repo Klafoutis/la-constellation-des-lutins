@@ -130,7 +130,8 @@ public class LutinController : MonoBehaviour
                 : tier.speedMultiplier * stats.Settings.OverloadSpeedFactor(stats.TotalWeight);
             // Bonus de vitesse des objets (chaussures, poudre blanche…), jamais sous 30 % de la vitesse.
             float bonus = Mathf.Max(0.3f, 1f + stats.GetEffectTotal(ItemEffect.MoveSpeed));
-            horizontal = wish * stats.Settings.baseSpeed * weightFactor * bonus;
+            // Ralentissement magique (gel, zone astrale des mages de l'étage 4).
+            horizontal = wish * stats.Settings.baseSpeed * weightFactor * bonus * EtatsLutin.Vitesse(stats);
 
             if (attack != null && attack.IsAttacking)
             {
