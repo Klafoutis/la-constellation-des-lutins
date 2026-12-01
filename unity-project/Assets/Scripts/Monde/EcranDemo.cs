@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -5,16 +6,31 @@ using UnityEngine.SceneManagement;
 // écran titre, HUD (vie / armure / poids des lutins, chrono, barre du boss), défaite, victoire.
 // Dev C pourra le remplacer par le vrai HUD : il n'utilise que les contrats (PlayerStats,
 // LutinsManager, GameEvents, Boss.Actuel).
+//
+// Menu de l'écran titre :
+//   - « Démo complète » : la partie normale, depuis le début de l'étage 1 ;
+//   - « Tester une salle » : on choisit un étage, puis une salle (ou le début de l'étage) ;
+//     les lutins y sont amenés directement et le combat de la salle démarre.
+// Commandes : haut / bas (stick ou flèches) pour choisir, Attaque pour valider, Esquive (ou Échap) pour revenir.
+// La souris marche aussi (clic sur une ligne).
 public class EcranDemo : MonoBehaviour
 {
-    enum Ecran { Titre, Jeu, Defaite, Victoire }
+    enum Ecran { Titre, ChoixEtage, ChoixSalle, Jeu, Defaite, Victoire }
 
     [SerializeField] string titreJeu = "La Constellation des Lutins";
     [SerializeField] bool afficherTitre = true;
 
     Ecran ecran;
     float chrono, delaiFin;
-    GUIStyle grand, moyen, petit;
+    GUIStyle grand, moyen, petit, option;
+
+    // Menus
+    int choix;
+    int directionPrecedente;
+    Etage[] etages = new Etage[0];
+    Etage etageChoisi;
+    readonly List<Salle> sallesEtage = new List<Salle>();
+    string modeTest; // texte affiché pendant un test de salle (null = démo complète)
 
     void Awake()
     {
@@ -38,11 +54,12 @@ public class EcranDemo : MonoBehaviour
         switch (ecran)
         {
             case Ecran.Titre:
-                if (Input.GetButtonDown("P1_B1") || Input.GetButtonDown("P2_B1"))
-                {
-                    ecran = Ecran.Jeu;
-                    Time.timeScale = 1f;
-                }
+            case Ecran.ChoixEtage:
+            case Ecran.ChoixSalle:
+                int n = Options().Count;
+                Deplacer(n);
+                if (Valider()) Activer(choix);
+                else if (Retour()) Revenir();
                 break;
             case Ecran.Jeu:
                 chrono += Time.deltaTime;
@@ -55,7 +72,7 @@ public class EcranDemo : MonoBehaviour
                 }
                 break;
             default:
-                if (Time.unscaledTime > delaiFin && (Input.GetButtonDown("P1_B1") || Input.GetButtonDown("P2_B1")))
+                if (Time.unscaledTime > delaiFin && Valider())
                 {
                     Time.timeScale = 1f;
                     SceneManager.LoadScene(SceneManager.GetActiveScene().name); // la scène doit être dans les Build Settings
@@ -64,11 +81,128 @@ public class EcranDemo : MonoBehaviour
         }
     }
 
+    // ---------- Menus ----------
+
+    // Lignes du menu affiché.
+    List<string> Options()
+    {
+        var l = new List<string>();
+        switch (ecran)
+        {
+            case Ecran.Titre:
+                l.Add("Démo complète");
+                l.Add("Tester une salle");
+                break;
+            case Ecran.ChoixEtage:
+                foreach (var e in etages) l.Add($"Étage {e.Numero}");
+                break;
+            case Ecran.ChoixSalle:
+                l.Add("Début de l'étage");
+                foreach (var s in sallesEtage) l.Add(s.name);
+                break;
+        }
+        return l;
+    }
+
+    void Activer(int i)
+    {
+        switch (ecran)
+        {
+            case Ecran.Titre:
+                if (i == 0) Commencer(null);
+                else
+                {
+                    etages = FindObjectsByType<Etage>(FindObjectsSortMode.None);
+                    System.Array.Sort(etages, (a, b) => a.Numero.CompareTo(b.Numero));
+                    if (etages.Length == 0) { Commencer(null); return; }
+                    Aller(Ecran.ChoixEtage);
+                }
+                break;
+            case Ecran.ChoixEtage:
+                if (i < 0 || i >= etages.Length) return;
+                etageChoisi = etages[i];
+                sallesEtage.Clear();
+                etageChoisi.GetComponentsInChildren(true, sallesEtage);
+                Aller(Ecran.ChoixSalle);
+                break;
+            case Ecran.ChoixSalle:
+                if (etageChoisi == null) return;
+                if (i == 0)
+                {
+                    AmenerLesLutins(etageChoisi.PointDeDepart);
+                    Commencer($"Test : étage {etageChoisi.Numero}, début");
+                }
+                else if (i - 1 < sallesEtage.Count)
+                {
+                    var salle = sallesEtage[i - 1];
+                    // Entrée côté bas de la salle, déjà dans sa zone : le combat démarre tout de suite.
+                    AmenerLesLutins(salle.transform.position + new Vector3(0f, 0.1f, -4f));
+                    Commencer($"Test : étage {etageChoisi.Numero}, {salle.name}");
+                }
+                break;
+        }
+    }
+
+    void Revenir()
+    {
+        if (ecran == Ecran.ChoixSalle) Aller(Ecran.ChoixEtage);
+        else if (ecran == Ecran.ChoixEtage) Aller(Ecran.Titre);
+    }
+
+    void Aller(Ecran nouvel)
+    {
+        ecran = nouvel;
+        choix = 0;
+    }
+
+    void Commencer(string test)
+    {
+        modeTest = test;
+        ecran = Ecran.Jeu;
+        Time.timeScale = 1f;
+    }
+
+    // Les lutins déjà là (le joueur 1, et le 2 s'il a rejoint) sont posés côte à côte.
+    static void AmenerLesLutins(Vector3 position)
+    {
+        var m = LutinsManager.Instance;
+        if (m == null) return;
+        int i = 0;
+        foreach (var p in m.Players)
+        {
+            if (p == null) continue;
+            var controller = p.GetComponent<LutinController>();
+            if (controller != null) controller.Teleport(position + Vector3.right * 1.5f * i);
+            i++;
+        }
+        var cam = Camera.main != null ? Camera.main.GetComponent<LutinCamera>() : null;
+        if (cam != null) cam.Recentrer();
+    }
+
+    // Haut / bas : une ligne à la fois (il faut relâcher le stick entre deux lignes).
+    void Deplacer(int n)
+    {
+        if (n <= 0) return;
+        float v = Input.GetAxisRaw("P1_Vertical") + Input.GetAxisRaw("P2_Vertical");
+        int dir = v > 0.5f ? -1 : v < -0.5f ? 1 : 0;
+        if (Input.GetKeyDown(KeyCode.UpArrow)) dir = -1;
+        else if (Input.GetKeyDown(KeyCode.DownArrow)) dir = 1;
+        else if (dir == directionPrecedente) dir = 0;
+        directionPrecedente = v > 0.5f ? -1 : v < -0.5f ? 1 : 0;
+        if (dir != 0) choix = (choix + dir + n) % n;
+    }
+
+    static bool Valider() => Input.GetButtonDown("P1_B1") || Input.GetButtonDown("P2_B1") || Input.GetKeyDown(KeyCode.Return);
+    static bool Retour() => Input.GetButtonDown("P1_B2") || Input.GetButtonDown("P2_B2") || Input.GetKeyDown(KeyCode.Escape);
+
+    // ---------- Affichage ----------
+
     void Styles()
     {
         if (grand != null) return;
         grand = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         moyen = new GUIStyle(grand) { fontStyle = FontStyle.Normal };
+        option = new GUIStyle(grand);
         petit = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
     }
 
@@ -78,6 +212,7 @@ public class EcranDemo : MonoBehaviour
         float k = Screen.height / 1080f;
         grand.fontSize = Mathf.RoundToInt(72 * k);
         moyen.fontSize = Mathf.RoundToInt(32 * k);
+        option.fontSize = Mathf.RoundToInt(40 * k);
         petit.fontSize = Mathf.RoundToInt(24 * k);
         grand.normal.textColor = new Color(0.95f, 0.75f, 0.25f);
         moyen.normal.textColor = petit.normal.textColor = Color.white;
@@ -86,9 +221,21 @@ public class EcranDemo : MonoBehaviour
         {
             case Ecran.Titre:
                 Voile(0.75f);
-                Centre(titreJeu, grand, -80f * k);
-                Centre("Appuie sur Attaque pour commencer", moyen, 40f * k);
-                Centre("Joueur 2 : Attaque à tout moment pour rejoindre", moyen, 90f * k);
+                Centre(titreJeu, grand, -220f * k);
+                Menu(k, -60f * k);
+                Centre("Joueur 2 : Attaque à tout moment pour rejoindre", moyen, 300f * k);
+                break;
+            case Ecran.ChoixEtage:
+                Voile(0.75f);
+                Centre("Tester une salle : quel étage ?", grand, -260f * k);
+                Menu(k, -120f * k);
+                Centre("Attaque : choisir   ·   Esquive : retour", moyen, 380f * k);
+                break;
+            case Ecran.ChoixSalle:
+                Voile(0.75f);
+                Centre($"Étage {(etageChoisi != null ? etageChoisi.Numero : 0)} : quelle salle ?", grand, -300f * k);
+                Menu(k, -180f * k);
+                Centre("Attaque : jouer cette salle   ·   Esquive : retour", moyen, 420f * k);
                 break;
             case Ecran.Jeu:
                 Hud(k);
@@ -108,6 +255,28 @@ public class EcranDemo : MonoBehaviour
         }
     }
 
+    // Liste des options, la ligne choisie en jaune. Un clic sur une ligne la valide.
+    void Menu(float k, float dy)
+    {
+        var lignes = Options();
+        float h = 56f * k;
+        for (int i = 0; i < lignes.Count; i++)
+        {
+            bool actif = i == choix;
+            option.normal.textColor = actif ? new Color(0.95f, 0.75f, 0.25f) : new Color(1f, 1f, 1f, 0.75f);
+            var r = new Rect(0f, Screen.height * 0.5f + dy + i * h, Screen.width, h);
+            GUI.Label(r, actif ? $"▶  {lignes[i]}  ◀" : lignes[i], option);
+            var ev = Event.current;
+            if (ev.type == EventType.MouseDown && r.Contains(ev.mousePosition))
+            {
+                choix = i;
+                ev.Use();
+                Activer(i);
+                return;
+            }
+        }
+    }
+
     void Hud(float k)
     {
         var m = LutinsManager.Instance;
@@ -118,6 +287,8 @@ public class EcranDemo : MonoBehaviour
             GUI.Label(new Rect(400f * k, 30f * k, 600f * k, 40f * k), "J2 : Attaque pour rejoindre", petit);
 
         GUI.Label(new Rect(Screen.width - 220f * k, 20f * k, 200f * k, 40f * k), Chrono(), petit);
+        if (modeTest != null)
+            GUI.Label(new Rect(Screen.width - 620f * k, 60f * k, 600f * k, 40f * k), modeTest, petit);
 
         var boss = Boss.Actuel;
         if (boss != null && !boss.EstMort)
