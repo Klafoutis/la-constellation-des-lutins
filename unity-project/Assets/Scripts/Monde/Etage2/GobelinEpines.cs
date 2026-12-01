@@ -3,7 +3,7 @@ using UnityEngine;
 // Étage 2 — très gros gobelin en armure à épines de fer oxydé.
 // Ses épines blessent au contact : tout lutin qui le touche prend des dégâts (et il est repoussé
 // par le coup, comme d'habitude). Il marche lentement vers le lutin le plus proche ; une fois près,
-// il s'arrête, clignote (annonce) puis fait une courte ruée : être touché pendant la ruée fait plus mal.
+// il s'arrête (annonce) puis fait une courte ruée : être touché pendant la ruée fait plus mal.
 // Lourd : il ne recule presque pas sous les coups et n'est jamais sonné.
 // L'invincibilité du lutin après un coup (0,8 s) évite qu'il perde de la vie à chaque image.
 public class GobelinEpines : Ennemi
