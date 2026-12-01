@@ -282,7 +282,7 @@ public static class Etage1Builder
     }
 
     // Matériau lumineux (émission) pour le feu : il brille même dans une salle sombre.
-    static void Lumineux(GameObject go, Color couleur, float intensite)
+    public static void Lumineux(GameObject go, Color couleur, float intensite)
     {
         string path = "Assets/Materials/Monde/Provisoire_Lumineux_" + ColorUtility.ToHtmlStringRGB(couleur) + ".mat";
         var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
