@@ -246,11 +246,11 @@ public static class Etage4Builder
         Etage2Builder.Champ(e, "vitesse", 2.4f);
         Etage2Builder.Champ(e, "portee", 7f);
         Etage2Builder.Champ(e, "distanceMin", 3.5f);
-        Etage2Builder.Champ(e, "dureePreparation", 0.8f);
+        Etage2Builder.Champ(e, "dureePreparation", 1f);
         Etage2Builder.Champ(e, "dureeRecuperation", 2.4f);
         Etage2Builder.Champ(e, "anticipation", 0.4f);
         Etage2Builder.Champ(e, "rayonZone", 1.8f);
-        Etage2Builder.Champ(e, "apparitionZone", 0.5f);
+        Etage2Builder.Champ(e, "apparitionZone", 1.2f);
         Etage2Builder.Champ(e, "dureeZone", 4f);
         Etage2Builder.Champ(e, "ralentissement", 0.6f);
         Etage2Builder.Champ(e, "degatsParSeconde", 4f);

@@ -3,7 +3,7 @@ using UnityEngine;
 // Étage 4 — petit mage en robe avec une baguette magique.
 // Il garde ses distances, s'arrête et lève sa baguette (annonce : le bout de la baguette s'allume et
 // grossit), puis fait apparaître une zone astrale au sol sous le lutin (un peu devant lui s'il bouge).
-// La zone s'étend d'abord sans effet (le temps de s'écarter), puis ralentit et inflige des dégâts
+// La zone montre d'abord toute sa surface et se remplit sans effet (le temps de s'écarter), puis ralentit et inflige des dégâts
 // astraux réguliers (DoT) à tout lutin qui reste dedans (ZoneAstrale).
 public class MageBaguette : Ennemi
 {
@@ -20,7 +20,7 @@ public class MageBaguette : Ennemi
     [Header("Zone astrale")]
     [SerializeField] float rayonZone = 1.8f;
     [Tooltip("Temps pendant lequel la zone s'étend sans effet (s)")]
-    [SerializeField] float apparitionZone = 0.5f;
+    [SerializeField] float apparitionZone = 1.2f;
     [Tooltip("Temps pendant lequel la zone est active (s)")]
     [SerializeField] float dureeZone = 4f;
     [Tooltip("Vitesse du lutin dans la zone (0,6 = 40 % moins vite)")]
@@ -39,7 +39,7 @@ public class MageBaguette : Ennemi
         degats = 0f;       // pas de coup direct : tout passe par la zone
         vitesse = 2.4f;
         portee = 7f;
-        dureePreparation = 0.8f;
+        dureePreparation = 1f;
         dureeRecuperation = 2.4f;
     }
 
