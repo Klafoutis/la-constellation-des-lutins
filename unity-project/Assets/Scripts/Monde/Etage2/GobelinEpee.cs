@@ -4,7 +4,7 @@ using UnityEngine;
 // Étage 2 — petit gobelin à l'épée en fer oxydé.
 // Il frappe comme le lutin : même combo de 3 coups d'épée (même balayage, CoupEpee), mêmes
 // proportions de préparation / frappe / récupération (réglages du lutin), mais plus lent
-// (« lenteur ») pour qu'on puisse l'esquiver. Avant le combo, il s'arrête et clignote (annonce).
+// (« lenteur ») pour qu'on puisse l'esquiver. Avant le combo, il s'arrête (annonce).
 // Petit élan vers l'avant pendant chaque frappe, comme le lutin.
 // Animation : si un Animator est assigné, il reçoit les mêmes paramètres que celui du lutin
 // (trigger « Attaque », int « Combo ») et le balayage fait par le code est coupé.

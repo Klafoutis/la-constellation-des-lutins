@@ -34,7 +34,6 @@ public class Boss : Ennemi
     public float Vie01 => vieDepart > 0f ? Mathf.Clamp01(vie / vieDepart) : 0f;
     bool Phase2 => vie <= vieDepart * 0.5f;
     float Acceleration => Phase2 ? 1.3f : 1f;
-    protected override bool EnAlerte => etat == Etat.Ecrasement || etat == Etat.PrepCharge || etat == Etat.Anneau;
 
     void Reset()
     {

@@ -1,8 +1,8 @@
 using UnityEngine;
 
 // Étage 2 — petit gobelin qui lance des fioles de poison.
-// Comme le tireur de l'étage 1, il garde ses distances (il recule si on s'approche), s'arrête,
-// clignote (annonce) puis lance une petite fiole en cloche vers le lutin. La fiole explose en
+// Comme le tireur de l'étage 1, il garde ses distances (il recule si on s'approche), s'arrête
+// (annonce) puis lance une petite fiole en cloche vers le lutin. La fiole explose en
 // retombant : petits dégâts dans la zone et poison (PoisonLutin) sur les lutins touchés.
 // Un disque vert au sol montre où elle va exploser. L'esquive évite l'explosion et le poison.
 public class GobelinFioles : Ennemi
