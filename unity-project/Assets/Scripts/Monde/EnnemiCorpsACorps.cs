@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Ennemi corps à corps de l'étage 1 (ex. petit ogre) : marche vers le lutin le plus proche,
-// s'arrête et clignote (annonce), puis frappe devant lui. Esquiver pendant l'annonce évite le coup.
+// s'arrête (annonce), puis frappe devant lui. Esquiver pendant l'annonce évite le coup.
 public class EnnemiCorpsACorps : Ennemi
 {
     [Header("Coup")]

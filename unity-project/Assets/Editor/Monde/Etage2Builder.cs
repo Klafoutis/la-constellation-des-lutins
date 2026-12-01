@@ -168,7 +168,7 @@ public static class Etage2Builder
     static GameObject PrefabEpines()
     {
         var root = Base("Gobelin_Epines", 1.8f, 0.75f);
-        // L'armure couvre presque tout le corps : c'est elle qui clignote (annonce, coup reçu).
+        // L'armure couvre presque tout le corps : c'est elle qui flashe quand il est touché.
         var armure = Primitive(PrimitiveType.Capsule, "Corps", root.transform, new Vector3(0f, 0.85f, 0f), new Vector3(1.45f, 0.85f, 1.45f));
         Teinte(armure, FerOxyde);
         Tete(root.transform, new Vector3(0f, 1.75f, 0.15f), 0.6f);
