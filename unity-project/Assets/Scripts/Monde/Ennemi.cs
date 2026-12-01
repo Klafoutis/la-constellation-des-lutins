@@ -2,9 +2,10 @@ using System;
 using UnityEngine;
 
 // Base des ennemis (T29) : points de vie, déplacement, attaque annoncée, mort.
-// Cycle d'une attaque : Approche → Préparation (l'ennemi s'arrête et clignote : le joueur voit
-// venir le coup et peut esquiver) → Attaque → Récupération → Approche…
-// Les deux types de l'étage 1 (corps à corps, à distance) et les gobelins de l'étage 2 héritent de cette classe.
+// Cycle d'une attaque : Approche → Préparation (l'ennemi s'arrête et prend la pose de son coup : le joueur
+// voit venir le coup et peut esquiver) → Attaque → Récupération → Approche…
+// L'ennemi ne clignote plus avant de frapper : seule sa pose (bouclier levé, élastique tendu…) annonce le coup.
+// Les ennemis des étages 1 à 3 (statues, gobelins, lutins steampunk) et le boss héritent de cette classe.
 // La vie et les dégâts sont multipliés par GameSettings.Difficulty (back-office).
 // Objets bonus : le gel (EtatsEnnemi) ralentit déplacement et attaques ; le pendentif à l'œil
 // ralentit les attaques de tous les ennemis (EffetsBonus.RalentissementAttaquesEnnemis).
@@ -33,9 +34,8 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     [SerializeField] protected float dureeRecuperation = 0.8f;
 
     [Header("Visuel")]
-    [Tooltip("Rendu qui clignote pendant la préparation et quand l'ennemi est touché")]
+    [Tooltip("Rendu qui flashe en blanc quand l'ennemi est touché")]
     [SerializeField] protected Renderer rendu;
-    [SerializeField] Color couleurPreparation = new Color(1f, 0.85f, 0.2f);
     [SerializeField] float dureeMort = 0.6f;
 
     [Header("Coup reçu (repris d'ExemplePF)")]
@@ -210,9 +210,6 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     // Appelé au moment de la mort (le boss libère l'étoile).
     protected virtual void OnMort() { }
 
-    // Vrai = l'ennemi clignote en jaune (il annonce une attaque).
-    protected virtual bool EnAlerte => phase == Phase.Preparation;
-
     protected PlayerStats PlusProcheVivant()
     {
         var m = LutinsManager.Instance;
@@ -269,14 +266,13 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
         return touche;
     }
 
-    // Clignote en jaune pendant la préparation, en blanc quand il est touché.
+    // Flash blanc quand il est touché (plus de clignotement jaune avant ses attaques).
     void MettreAJourCouleur()
     {
         if (rendu == null) return;
         flashTouche -= Time.deltaTime;
         Color c = couleurBase;
         if (flashTouche > 0f) c = Color.white;
-        else if (EnAlerte && Mathf.Repeat(Time.time * 10f, 1f) < 0.5f) c = couleurPreparation;
         rendu.GetPropertyBlock(bloc);
         bloc.SetColor(CouleurId, c);
         rendu.SetPropertyBlock(bloc);

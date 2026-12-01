@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // Étage 3 — lutin au fusil steampunk : il tire en cadence.
-// Il garde ses distances (comme le tireur de l'étage 1), s'arrête, clignote (annonce), puis tire
+// Il garde ses distances (comme le tireur de l'étage 1), s'arrête (annonce), puis tire
 // une rafale de balles à intervalle régulier. Pendant la rafale, il suit le lutin mais lentement :
 // en se déplaçant sur le côté, on sort de sa ligne de tir. Les balles sont des projectiles normaux
 // (l'esquive passe à travers, le joyau orbital et le hibou peuvent les détruire).

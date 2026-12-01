@@ -26,8 +26,8 @@ public static class SalleTestBuilder
         var objetPrefab = PrefabObjetAuSol();
         var objets = ObjetsDeTest();
         boss = PrefabBossProvisoire();
-        // Ennemis des étages 2 et 3 (prefabs existants gardés tels quels).
-        bestiaires = new[] { null, Etage2Builder.Creer(), Etage3Builder.Creer() };
+        // Ennemis des étages 1, 2 et 3 (prefabs existants gardés tels quels).
+        bestiaires = new[] { Etage1Builder.Creer(), Etage2Builder.Creer(), Etage3Builder.Creer() };
         BuildScene(corps, distance, objetPrefab, objets);
         AssetDatabase.SaveAssets();
         Debug.Log("Monde : prefabs des ennemis et scène Test_Salle construits.");
@@ -66,7 +66,7 @@ public static class SalleTestBuilder
     }
 
     static GameObject boss;
-    static BestiaireEtage[] bestiaires; // index = numéro d'étage - 1 (null = ennemis de l'étage 1)
+    static BestiaireEtage[] bestiaires; // index = numéro d'étage - 1
 
     // BOSS PROVISOIRE de l'étage 1 : un gros ennemi corps à corps, lent, avec beaucoup de vie.
     // Les vraies attaques de l'ogre sont à décider avec l'équipe ; ce prefab sera remplacé.
@@ -194,7 +194,8 @@ public static class SalleTestBuilder
     // ---------- Scène ----------
 
     // Description d'un étage : plan en cases de salle, portes, et contenu de chaque salle.
-    // Étage 2 : les 4 gobelins (Etage2Builder). Étage 3 : les 4 lutins steampunk (Etage3Builder).
+    // Étage 1 : élémentaire de feu et statues (Etage1Builder). Étage 2 : les 4 gobelins (Etage2Builder).
+    // Étage 3 : les 4 lutins steampunk (Etage3Builder).
     // Les boss des étages 2 et 3 restent à décider avec l'équipe.
     class PlanEtage
     {
@@ -206,11 +207,12 @@ public static class SalleTestBuilder
         public int iBoss, iMarchand;
         public int[] corps, distance; // nombre d'ennemis de chaque type, par salle
         public int[] objet;          // objet posé dans la salle (index dans les objets de test, -1 = aucun)
-        public Escouade[] escouades; // étages 2 et 3 : ennemis de l'étage dans chaque salle (null = aucun)
+        public Escouade[] escouades; // ennemis de l'étage dans chaque salle (null = aucun)
     }
 
     // Nombre d'ennemis de chaque type du bestiaire de l'étage dans une salle (même ordre que BestiaireEtage.types).
-    // Étage 2 : épée, épines, pavés, fioles. Étage 3 : électrique, fusil, canon, grenades.
+    // Étage 1 : feu, bouclier, deux épées, lance-pierre. Étage 2 : épée, épines, pavés, fioles.
+    // Étage 3 : électrique, fusil, canon, grenades.
     struct Escouade
     {
         public int[] nombres;
@@ -234,8 +236,19 @@ public static class SalleTestBuilder
         noms = new[] { "Salle 1", "Salle 2 (cul-de-sac)", "Salle 3", "Salle 4 (cul-de-sac)", "Salle 5", "Salle du boss", "Salle du marchand" },
         liens = new[] { (0, 1), (0, 2), (2, 3), (2, 4), (4, 5), (4, 6) },
         iBoss = 5, iMarchand = 6,
-        corps = new[] { 2, 1, 2, 0, 1, 0, 0 },
-        distance = new[] { 0, 1, 1, 2, 2, 0, 0 },
+        // Bestiaire de l'étage 1 : élémentaires de feu et statues (bouclier, deux épées, lance-pierre).
+        corps = new[] { 0, 0, 0, 0, 0, 0, 0 },
+        distance = new[] { 0, 0, 0, 0, 0, 0, 0 },
+        escouades = new[]
+        {
+            E(2, 0, 1, 0), // Salle 1 : découverte (boules de feu + l'épéiste)
+            E(1, 0, 0, 2), // Salle 2 (cul-de-sac, objet) : premiers lance-pierres
+            E(1, 1, 1, 0), // Salle 3 : premier homme au bouclier
+            E(2, 0, 1, 2), // Salle 4 (cul-de-sac, objet)
+            E(1, 1, 1, 1), // Salle 5 : un de chaque avant le boss
+            E(0, 0, 0, 0), // boss
+            E(0, 0, 0, 0), // marchand
+        },
         objet = new[] { 1, 4, 2, 3, -1, -1, -1 },
     };
 

@@ -3,9 +3,9 @@ using UnityEngine;
 
 // Étage 3 — lutin avec un dispositif électrique dans le dos.
 // Il blesse au contact en permanence (petite décharge dès qu'on le touche). Il court vers le lutin
-// le plus proche ; une fois tout près, sa bobine se charge (il clignote : annonce) puis il libère
+// le plus proche ; une fois tout près, sa bobine se charge et grossit (annonce) puis il libère
 // une décharge autour de lui : plus de dégâts, dans un rayon plus large que le contact.
-// Il faut donc frapper puis s'écarter (ou esquiver) quand il commence à clignoter.
+// Il faut donc frapper puis s'écarter (ou esquiver) quand sa bobine grossit.
 public class LutinElectrique : Ennemi
 {
     static readonly Color Electrique = new Color(0.45f, 0.85f, 1f);
@@ -23,6 +23,7 @@ public class LutinElectrique : Ennemi
 
     readonly HashSet<PlayerStats> touchesDecharge = new HashSet<PlayerStats>();
     float decharge; // temps restant de la décharge en cours
+    float tCharge;  // temps passé à charger la bobine
     Transform aura;
     Vector3 tailleBobine = Vector3.one;
 
@@ -77,11 +78,12 @@ public class LutinElectrique : Ennemi
         // Contact : petite décharge dès qu'un lutin le touche.
         BlesserLutinsAutour(transform.position, Rayon + margeContact, degatsContact * FacteurDifficulte);
 
-        // La bobine grossit pendant la charge.
+        // La bobine grossit régulièrement pendant la charge (sans clignoter).
+        tCharge = phase == Phase.Preparation ? tCharge + Time.deltaTime : 0f;
         if (bobine != null)
         {
-            float charge = phase == Phase.Preparation ? 1f + Mathf.Repeat(Time.time * 8f, 1f) * 0.4f : 1f;
-            bobine.localScale = tailleBobine * charge;
+            float k = Mathf.Clamp01(tCharge / Mathf.Max(0.01f, dureePreparation * MultiplicateurDureeAttaque));
+            bobine.localScale = tailleBobine * (1f + k * 0.5f);
         }
         return deplacement;
     }

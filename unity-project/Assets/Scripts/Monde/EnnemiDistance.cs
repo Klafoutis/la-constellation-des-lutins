@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Ennemi à distance de l'étage 1 : garde ses distances, s'arrête et clignote (annonce),
+// Ennemi à distance de l'étage 1 : garde ses distances, s'arrête (annonce),
 // puis lance un projectile vers le lutin le plus proche. Le projectile s'esquive.
 public class EnnemiDistance : Ennemi
 {
