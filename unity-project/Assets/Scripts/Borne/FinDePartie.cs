@@ -134,6 +134,7 @@ public class FinDePartie : MonoBehaviour
         string nom = Nom();
         int score = ScoreDePartie.Instance != null ? ScoreDePartie.Instance.Points : 0;
         message.text = $"Envoi du score de {nom}…";
+        if (ServeurDuJeu.Instance != null) ServeurDuJeu.Instance.EnvoyerScore(nom, score); // site du VPS
         yield return Anatidae.HighscoreManager.SetHighscore(nom, score);
         yield return Fermer($"Score enregistré : {nom}, {score} points");
     }
