@@ -12,13 +12,15 @@ les données sont des fichiers JSON dans `data/`.
 ## Installer sur le VPS
 
 1. Copier le dossier `site/` dans le dossier web du VPS (Apache avec PHP 8).
-2. Copier `config.exemple.php` en `config.php` **sur le VPS uniquement** et le remplir :
-   - `cle_api` : une longue chaîne au hasard (`php -r "echo bin2hex(random_bytes(16));"`) ;
-   - `admin_hash` : le hash du mot de passe du back-office (`php -r "echo password_hash('…', PASSWORD_DEFAULT);"`).
-3. Donner au serveur web le droit d'écrire dans `data/` (par exemple `chown www-data data`).
-4. Vérifier que `https://<adresse>/data/scores.json` et `https://<adresse>/config.php` renvoient une erreur 403
-   (les `.htaccess` les protègent sous Apache ; avec un autre serveur, placer `data/` hors du dossier public
-   et changer `dossier_donnees` dans `config.php`).
+2. Dans ce dossier, **sur le VPS**, lancer `php outils/mot-de-passe.php` : il crée `config.php`
+   (avec une clé d'API au hasard) et enregistre le hash du mot de passe du back-office, tapé sans s'afficher.
+   Relancer la même commande pour changer le mot de passe.
+3. Laisser le serveur web lire `config.php` et écrire dans `data/` :
+   `sudo chgrp www-data config.php data && chmod 640 config.php && chmod 2770 data`.
+4. Vérifier que `https://<adresse>/data/scores.json`, `https://<adresse>/config.php` et `https://<adresse>/outils/`
+   renvoient une erreur 403 (les `.htaccess` les protègent sous Apache ; avec un autre serveur, placer `data/`
+   hors du dossier public et changer `dossier_donnees` dans `config.php`).
+5. Mettre à jour le site : recopier les fichiers, **sans** `config.php` ni `data/*.json`.
 
 `config.php` et `data/*.json` ne sont jamais commités (`.gitignore`).
 
