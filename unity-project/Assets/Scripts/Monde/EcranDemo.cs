@@ -37,6 +37,8 @@ public class EcranDemo : MonoBehaviour
         // Chrono et score (temps réel), écran de fin avec saisie du nom et envoi à la borne.
         ScoreDePartie.Assurer(gameObject);
         FinDePartie.Assurer(gameObject);
+        // Bouton blanc, inactivité (message à 40 s, retour à la borne à 60 s) et attract mode.
+        GestionBorne.Assurer(gameObject);
         ecran = afficherTitre ? Ecran.Titre : Ecran.Jeu;
         if (ecran == Ecran.Jeu) GameEvents.RaiseRunStarted();
         if (ecran == Ecran.Titre) Time.timeScale = 0f;
@@ -55,11 +57,14 @@ public class EcranDemo : MonoBehaviour
 
     void Update()
     {
+        GestionBorne.EcranTitre = ecran == Ecran.Titre; // l'attract mode ne démarre que sur l'écran titre
         switch (ecran)
         {
             case Ecran.Titre:
             case Ecran.ChoixEtage:
             case Ecran.ChoixSalle:
+                // Attract mode affiché, ou arrêté par cet appui : on ne valide rien.
+                if ((AttractMode.Instance != null && AttractMode.Instance.Actif) || AttractMode.VientDeSArreter) break;
                 int n = Options().Count;
                 Deplacer(n);
                 if (Valider()) Activer(choix);
@@ -225,6 +230,7 @@ public class EcranDemo : MonoBehaviour
         switch (ecran)
         {
             case Ecran.Titre:
+                if (AttractMode.Instance != null && AttractMode.Instance.Actif) break; // l'attract mode est affiché
                 Voile(0.75f);
                 Centre(titreJeu, grand, -220f * k);
                 Menu(k, -60f * k);
