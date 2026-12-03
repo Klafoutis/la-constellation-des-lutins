@@ -39,6 +39,7 @@ public class EcranDemo : MonoBehaviour
         FinDePartie.Assurer(gameObject);
         // Bouton blanc, inactivité (message à 40 s, retour à la borne à 60 s) et attract mode.
         GestionBorne.Assurer(gameObject);
+        ServeurDuJeu.Assurer(gameObject);
         ecran = afficherTitre ? Ecran.Titre : Ecran.Jeu;
         if (ecran == Ecran.Jeu) GameEvents.RaiseRunStarted();
         if (ecran == Ecran.Titre) Time.timeScale = 0f;
