@@ -13,6 +13,7 @@ public static class GameEvents
     public static event Action RunLost;                 // C décide (solo mort, ou 2 morts en duo)
     public static event Action RunWon;                  // B déclenche à la fin du dernier étage jouable
     public static event Action AnyInput;                // C écoute pour l'inactivité
+    public static event Action RunStarted;              // une partie commence (écran titre quitté) — C remet le chrono à zéro
 
     public static void RaiseRoomEntered(int floor, int room) => RoomEntered?.Invoke(floor, room);
     public static void RaiseRoomCleared(int floor, int room) => RoomCleared?.Invoke(floor, room);
@@ -21,4 +22,5 @@ public static class GameEvents
     public static void RaiseRunLost() => RunLost?.Invoke();
     public static void RaiseRunWon() => RunWon?.Invoke();
     public static void RaiseAnyInput() => AnyInput?.Invoke();
+    public static void RaiseRunStarted() => RunStarted?.Invoke();
 }
