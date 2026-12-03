@@ -19,6 +19,14 @@ public static class LutinWebGLBuild
     [MenuItem("Monde/Build WebGL de Test_Salle (Anatidae local)")]
     public static void BuildSalle() => BuildScene(SceneSalle);
 
+    // La démo complète (écran titre, étages, HUD) : c'est le build à tester sur la borne.
+    const string SceneDemo = "Assets/Scenes/Demo_Etage1.unity";
+
+    [MenuItem("Monde/Build WebGL de la démo (Anatidae local)")]
+    public static void BuildDemo() => BuildScene(SceneDemo);
+
+    public static void BuildDemoFromCommandLine() => Quitter(SceneDemo);
+
     static void BuildScene(string scene)
     {
         string output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", OutputFolder));
