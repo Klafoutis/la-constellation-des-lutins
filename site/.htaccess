@@ -1,0 +1,4 @@
+# config.php et lib.php ne s'affichent jamais ; seul index.php, api/ et admin/ sont des pages.
+<FilesMatch "^(config|config\.exemple|lib)\.php$">
+    Require all denied
+</FilesMatch>

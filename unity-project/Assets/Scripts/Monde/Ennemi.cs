@@ -82,8 +82,7 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     protected virtual void Awake()
     {
         corps = GetComponent<CharacterController>();
-        var etage = GetComponentInParent<Etage>();
-        facteurDifficulte = Mathf.Max(0.1f, GameSettings.Difficulty) * (etage != null ? etage.Difficulte : 1f);
+        facteurDifficulte = CalculerDifficulte();
         vie = vieMax * facteurDifficulte;
         if (rendu == null) rendu = GetComponentInChildren<Renderer>();
         if (rendu != null) couleurBase = rendu.sharedMaterial.color;
@@ -99,6 +98,26 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     public virtual void Reveiller()
     {
         if (phase == Phase.Endormi) phase = Phase.Approche;
+    }
+
+    // La difficulté du back-office arrive du site après le chargement de la scène (ServeurDuJeu) :
+    // les ennemis encore endormis la reprennent, leur vie suit le nouveau facteur.
+    public static void AppliquerDifficulte()
+    {
+        foreach (var e in FindObjectsByType<Ennemi>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (e.phase != Phase.Endormi || e.vieMax <= 0f) continue;
+            float nouveau = e.CalculerDifficulte();
+            if (Mathf.Approximately(nouveau, e.facteurDifficulte)) continue;
+            e.vie *= nouveau / e.facteurDifficulte;
+            e.facteurDifficulte = nouveau;
+        }
+    }
+
+    float CalculerDifficulte()
+    {
+        var etage = GetComponentInParent<Etage>();
+        return Mathf.Max(0.1f, GameSettings.Difficulty) * (etage != null ? etage.Difficulte : 1f);
     }
 
     void Update()
