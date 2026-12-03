@@ -1,4 +1,4 @@
-# config.php et lib.php ne s'affichent jamais ; seul index.php, api/ et admin/ sont des pages.
-<FilesMatch "^(config|config\.exemple|lib)\.php$">
+# config.php, lib.php et README.md ne s'affichent jamais ; seuls index.php, api/ et admin/ sont des pages.
+<FilesMatch "^((config|config\.exemple|lib)\.php|README\.md)$">
     Require all denied
 </FilesMatch>

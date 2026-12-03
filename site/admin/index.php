@@ -59,7 +59,7 @@ $p = parametres();
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
     <title>Back-office — La Constellation des Lutins</title>
-    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="../style.css?v=<?= filemtime(__DIR__ . '/../style.css') ?>">
 </head>
 <body>
 <div class="ciel" aria-hidden="true"></div>
