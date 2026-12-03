@@ -21,7 +21,7 @@ public class EcranDemo : MonoBehaviour
     [SerializeField] bool afficherTitre = true;
 
     Ecran ecran;
-    float chrono, delaiFin;
+    float delaiFin;
     GUIStyle grand, moyen, petit, option;
 
     // Menus
@@ -34,7 +34,11 @@ public class EcranDemo : MonoBehaviour
 
     void Awake()
     {
+        // Chrono et score (temps réel), écran de fin avec saisie du nom et envoi à la borne.
+        ScoreDePartie.Assurer(gameObject);
+        FinDePartie.Assurer(gameObject);
         ecran = afficherTitre ? Ecran.Titre : Ecran.Jeu;
+        if (ecran == Ecran.Jeu) GameEvents.RaiseRunStarted();
         if (ecran == Ecran.Titre) Time.timeScale = 0f;
     }
 
@@ -62,7 +66,6 @@ public class EcranDemo : MonoBehaviour
                 else if (Retour()) Revenir();
                 break;
             case Ecran.Jeu:
-                chrono += Time.deltaTime;
                 var m = LutinsManager.Instance;
                 if (m != null && m.Players.Count > 0 && m.AllDead())
                 {
@@ -72,6 +75,7 @@ public class EcranDemo : MonoBehaviour
                 }
                 break;
             default:
+                if (FinDePartie.EnCours) break; // saisie du nom en cours : pas de redémarrage
                 if (Time.unscaledTime > delaiFin && Valider())
                 {
                     Time.timeScale = 1f;
@@ -160,6 +164,7 @@ public class EcranDemo : MonoBehaviour
         modeTest = test;
         ecran = Ecran.Jeu;
         Time.timeScale = 1f;
+        GameEvents.RaiseRunStarted(); // le chrono de la partie démarre
     }
 
     // Les lutins déjà là (le joueur 1, et le 2 s'il a rejoint) sont posés côte à côte.
@@ -241,12 +246,14 @@ public class EcranDemo : MonoBehaviour
                 Hud(k);
                 break;
             case Ecran.Defaite:
+                if (FinDePartie.EnCours) break; // l'écran de score est affiché
                 Hud(k);
                 Voile(0.6f);
                 Centre("Les lutins sont tombés…", grand, -60f * k);
                 Centre($"Temps : {Chrono()}   ·   Attaque pour recommencer", moyen, 40f * k);
                 break;
             case Ecran.Victoire:
+                if (FinDePartie.EnCours) break; // l'écran de score est affiché
                 Hud(k);
                 Voile(0.6f);
                 Centre("L'étoile est sauvée !", grand, -60f * k);
@@ -311,7 +318,8 @@ public class EcranDemo : MonoBehaviour
         GUI.Label(new Rect(x, r.y + 80f * k, w, 30f * k), $"Poids {p.TotalWeight:0.#} ({palier})  ·  {p.Items.Count} objets", petit);
     }
 
-    string Chrono() => $"{(int)(chrono / 60f):00}:{(int)(chrono % 60f):00}";
+    // Chrono de la partie en temps réel (ScoreDePartie) : il continue pendant le loot et chez le marchand.
+    string Chrono() => ScoreDePartie.Instance != null ? ScoreDePartie.Instance.TempsTexte : "00:00";
 
     static void Centre(string texte, GUIStyle style, float dy) =>
         GUI.Label(new Rect(0f, Screen.height * 0.5f + dy - 60f, Screen.width, 120f), texte, style);
