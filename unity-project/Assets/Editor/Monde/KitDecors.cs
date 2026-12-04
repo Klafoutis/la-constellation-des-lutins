@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -5,47 +6,198 @@ using UnityEngine;
 // à partir de ses textures, quand elles existent. Sinon : null, et le constructeur garde ses couleurs provisoires.
 // - Textures : Assets/Textures/Decors/Etage{n}/E{n}_Sol_A.png, E{n}_Mur_A.png, E{n}_MurBas_A.png, E{n}_Barriere.png,
 //   E{n}_Marche.png, E{n}_Bord.png (256 px par unité : une dalle de sol de 512 px couvre 2 × 2 unités).
+// - Variantes : E{n}_Sol_B … E{n}_Sol_F, E{n}_Barriere_B, etc. Elles alternent d'une pièce à l'autre
+//   (deux murs voisins ne sont jamais identiques), selon les règles du LISEZMOI de chaque étage (_Apercu~).
 // - Les pièces sont des cubes étirés : la répétition (tiling) suit leur taille, d'où un matériau par taille,
 //   rangé dans Assets/Materials/Monde/Kit (régénéré à chaque construction).
-// - La barrière est le seul PNG transparent : matériau Standard en mode Cutout.
+// - Les barrières sont des PNG transparents : matériau Standard en mode Cutout, ou Fade pour une lueur
+//   semi-transparente (barrière laser de l'étage 3).
 public static class KitDecors
 {
     const string DossierTextures = "Assets/Textures/Decors";
     const string DossierMateriaux = "Assets/Materials/Monde/Kit";
-    const float PixelsParUnite = 256f;
 
     // Teinte multipliée à tout le kit d'un étage, pour l'accorder à la lumière du jeu.
     // Étage 4 : le marbre clair paraissait presque blanc sous la lumière de la tour ; un peu plus sombre et
     // un peu plus lavande, il retrouve les couleurs de l'aperçu de la créa.
     static Color Luminosite(int etage) => etage == 4 ? new Color(0.8f, 0.77f, 0.9f) : Color.white;
 
+    // ---------- Règles de placement (LISEZMOI de la créa) ----------
+
+    // Sols de remplissage, un par salle, dans l'ordre des salles.
+    // Étage 3 : surtout A, un peu de B, et D (carrelage du labo) pour une salle entière.
+    // Étage 4 : A, B et D (marbre uni) mélangés.
+    static readonly Dictionary<int, string[]> Remplissage = new Dictionary<int, string[]>
+    {
+        { 3, new[] { "Sol_A", "Sol_B", "Sol_A", "Sol_D", "Sol_A" } },
+        { 4, new[] { "Sol_A", "Sol_B", "Sol_D" } },
+    };
+
+    // Barrières semi-transparentes (matériau Fade au lieu de Cutout).
+    static readonly HashSet<string> Translucides = new HashSet<string> { "E3_Barriere_C" };
+
+    // Dalle posée par-dessus le sol d'une salle : pièce du kit et position locale de son centre (unités).
+    public struct DalleDecor
+    {
+        public Material materiau;
+        public Vector2 position;
+        public bool auDessus; // posée un peu plus haut (grande étoile, qui chevauche quatre cases)
+    }
+
+    // Dalles décoratives d'une salle de côté « taille » (pièces uniques ou par plaques, d'après le LISEZMOI).
+    // Étage 3 : une flaque (E) ou une trappe (F) par salle, et une plaque de lianes (C) une salle sur deux.
+    // Étage 4 : la grande étoile (C) au centre, et une ou deux dalles fendues (E).
+    public static List<DalleDecor> DallesDeSalle(int etage, int salle, float taille)
+    {
+        var dalles = new List<DalleDecor>();
+        int cases = Mathf.FloorToInt(taille / 2f);
+        if (cases < 3) return dalles;
+        var hasard = new System.Random(etage * 1000 + salle);
+        var prises = new HashSet<Vector2Int>();
+        Vector2 Centre(Vector2Int c) => new Vector2(-taille * 0.5f + 1f + 2f * c.x, -taille * 0.5f + 1f + 2f * c.y);
+
+        // Une case libre au hasard, hors du centre (où se tiennent ennemis, objets et marchand).
+        Vector2Int CaseLibre()
+        {
+            for (int essai = 0; essai < 50; essai++)
+            {
+                var c = new Vector2Int(hasard.Next(cases), hasard.Next(cases));
+                bool auCentre = Mathf.Abs(c.x - (cases - 1) * 0.5f) < 1.5f && Mathf.Abs(c.y - (cases - 1) * 0.5f) < 1.5f;
+                if (!auCentre && !prises.Contains(c)) return c;
+            }
+            return new Vector2Int(0, 0);
+        }
+        void Poser(string piece, Vector2Int c)
+        {
+            var m = Materiau(etage, piece, 1f, 1f);
+            if (m == null) return;
+            prises.Add(c);
+            dalles.Add(new DalleDecor { materiau = m, position = Centre(c) });
+        }
+
+        if (etage == 3)
+        {
+            Poser(salle % 2 == 0 ? "Sol_E" : "Sol_F", CaseLibre());
+            if (salle % 2 == 1)
+            {
+                // Plaque de lianes : deux ou trois cases voisines.
+                var c = CaseLibre();
+                Poser("Sol_C", c);
+                var dir = hasard.Next(2) == 0 ? Vector2Int.right : Vector2Int.up;
+                for (int k = 1; k <= 1 + hasard.Next(2); k++)
+                {
+                    var v = c + dir * k;
+                    if (v.x < cases && v.y < cases && !prises.Contains(v)) Poser("Sol_C", v);
+                }
+            }
+        }
+        else if (etage == 4)
+        {
+            var etoile = Materiau(etage, "Sol_C", 1f, 1f);
+            if (etoile != null)
+            {
+                dalles.Add(new DalleDecor { materiau = etoile, position = Vector2.zero, auDessus = true });
+                // Les quatre cases sous l'étoile restent au sol de base.
+                int m = cases / 2;
+                prises.Add(new Vector2Int(m - 1, m - 1)); prises.Add(new Vector2Int(m, m - 1));
+                prises.Add(new Vector2Int(m - 1, m)); prises.Add(new Vector2Int(m, m));
+            }
+            for (int k = 0; k < 1 + hasard.Next(2); k++) Poser("Sol_E", CaseLibre());
+        }
+
+        // Mélange des sols de remplissage case par case, pour casser la répétition :
+        // étage 3, un peu de B dans le A (pas dans la salle carrelée D, pavée en entier) ;
+        // étage 4, A, B et D mélangés. Autres étages : A et B.
+        string base_ = SolDeSalle(etage, salle);
+        var autres = SolsDeRemplissage(etage);
+        autres.Remove(base_);
+        if (etage == 3) autres.Remove("Sol_D");
+        double part = etage == 3 ? 0.25 : 0.4;
+        if (!(etage == 3 && base_ == "Sol_D") && autres.Count > 0)
+            for (int x = 0; x < cases; x++)
+                for (int y = 0; y < cases; y++)
+                {
+                    var c = new Vector2Int(x, y);
+                    if (prises.Contains(c) || hasard.NextDouble() >= part) continue;
+                    Poser(autres[hasard.Next(autres.Count)], c);
+                }
+        return dalles;
+    }
+
+    // ---------- Pièces ----------
+
     // Vrai si l'étage a son kit (au moins le sol et le mur).
     public static bool Existe(int etage) => Texture(etage, "Sol_A") != null && Texture(etage, "Mur_A") != null;
 
-    // Sol de largeur × profondeur unités (vu du dessus). variante : E{n}_Sol_B s'il existe (une salle sur deux).
-    public static Material Sol(int etage, float largeur, float profondeur, bool variante = false) =>
-        Materiau(etage, Variante(etage, "Sol", variante), largeur / 2f, profondeur / 2f);
+    // Sol de largeur × profondeur unités (vu du dessus). salle : numéro de la salle (sol de remplissage
+    // choisi d'après les règles de l'étage) ; -1 : sol simple (palier de départ).
+    public static Material Sol(int etage, float largeur, float profondeur, int salle = -1) =>
+        Materiau(etage, salle >= 0 ? SolDeSalle(etage, salle) : "Sol_A", largeur / 2f, profondeur / 2f);
 
-    // Mur haut (3) ou bas (1) de « longueur » unités, texture vue de face.
-    // variante : E{n}_Mur_B s'il existe.
-    public static Material Mur(int etage, float longueur, bool haut, bool variante = false) =>
-        haut ? Materiau(etage, Variante(etage, "Mur", variante), longueur / 2f, 1f) : Materiau(etage, "MurBas_A", longueur / 2f, 1f);
+    // Sols de remplissage présents pour cet étage (règle du LISEZMOI, sinon A et B).
+    static List<string> SolsDeRemplissage(int etage)
+    {
+        var liste = new List<string>();
+        var regle = Remplissage.TryGetValue(etage, out var r) ? r : new[] { "Sol_A", "Sol_B" };
+        foreach (var p in regle) if (Existe(etage, p) && !liste.Contains(p)) liste.Add(p);
+        return liste;
+    }
 
-    static string Variante(int etage, string piece, bool variante) =>
-        variante && AssetImporter.GetAtPath($"{DossierTextures}/Etage{etage}/E{etage}_{piece}_B.png") != null ? piece + "_B" : piece + "_A";
+    static string SolDeSalle(int etage, int salle)
+    {
+        if (!Remplissage.TryGetValue(etage, out var regle)) regle = new[] { "Sol_A", "Sol_B" };
+        var liste = new List<string>();
+        foreach (var p in regle) if (Existe(etage, p)) liste.Add(p);
+        return liste.Count > 0 ? liste[salle % liste.Count] : "Sol_A";
+    }
 
-    // Barrière d'un passage (1,6 × 1) : une texture entière, trous découpés. teinte : porte du boss.
-    public static Material Barriere(int etage, Color? teinte = null) =>
-        Materiau(etage, "Barriere", 1f, 1f, true, teinte);
+    // Segments d'un mur de « longueur » unités : un segment par texture (2 unités environ), chacun sa variante,
+    // tirées au hasard sans deux segments voisins identiques. La variante A (la plus sobre) revient plus souvent,
+    // pour que les motifs (vitrail, engrenages, labo…) restent des accents.
+    public static List<Material> SegmentsDeMur(int etage, float longueur, bool haut, int graine)
+    {
+        var segments = new List<Material>();
+        var liste = Variantes(etage, haut ? "Mur" : "MurBas");
+        if (liste.Count == 0) return segments;
+        int n = Mathf.Max(1, Mathf.RoundToInt(longueur / 2f));
+        var hasard = new System.Random(etage * 7919 + graine * 31 + (haut ? 1 : 0));
+        string precedent = null;
+        for (int k = 0; k < n; k++)
+        {
+            string piece;
+            int essais = 0;
+            do
+            {
+                // Poids : A compte triple pour les murs hauts ; les murs bas se mélangent librement.
+                int total = liste.Count + (haut ? 2 : 0);
+                int t = hasard.Next(total);
+                piece = t < liste.Count ? liste[t] : liste[0];
+            } while (piece == precedent && liste.Count > 1 && ++essais < 20);
+            precedent = piece;
+            segments.Add(Materiau(etage, piece, 1f, 1f));
+        }
+        return segments;
+    }
+
+    // Mur haut (3) ou bas (1) de « longueur » unités, texture vue de face. numero : rang du mur dans
+    // l'étage, pour alterner les variantes (deux murs consécutifs ne sont jamais identiques).
+    public static Material Mur(int etage, float longueur, bool haut, int numero = 0) =>
+        Materiau(etage, Choisir(etage, haut ? "Mur" : "MurBas", numero), longueur / 2f, 1f);
+
+    // Barrière d'un passage (1,6 × 1) : une texture entière, trous découpés. numero : variante (toutes mélangées).
+    // teinte : porte du boss (toujours la barrière de base, teintée).
+    public static Material Barriere(int etage, int numero = 0, Color? teinte = null) =>
+        Materiau(etage, teinte.HasValue ? Choisir(etage, "Barriere", 0) : Choisir(etage, "Barriere", numero), 1f, 1f, teinte);
 
     // Marche de « hauteur » : la face avant (2 × 0,25 par texture) se répète sur la hauteur.
-    public static Material Marche(int etage, float hauteur) => Materiau(etage, "Marche", 1f, hauteur / 0.25f);
+    public static Material Marche(int etage, float hauteur, int numero = 0) => Materiau(etage, Choisir(etage, "Marche", numero), 1f, hauteur / 0.25f);
 
     // Plateforme de l'escalier (2 × 2 × 1) : reprend le sol.
     public static Material Plateforme(int etage) => Materiau(etage, "Sol_A", 1f, 1f);
 
     // Rambarde ou bord (texture 2 × 0,5).
-    public static Material Bord(int etage, float longueur, float hauteur) => Materiau(etage, "Bord", longueur / 2f, hauteur / 0.5f);
+    public static Material Bord(int etage, float longueur, float hauteur, int numero = 0) =>
+        Materiau(etage, Choisir(etage, "Bord", numero), longueur / 2f, hauteur / 0.5f);
 
     // Dessus des murs : couleur unie prise au haut de la texture du mur (bande du chaperon), sinon null.
     public static Color? CouleurChaperon(int etage)
@@ -55,9 +207,37 @@ public static class KitDecors
         return Pixel(t, 0.5f, 0.97f) * Luminosite(etage);
     }
 
+    // ---------- Variantes ----------
+
+    // Variantes présentes d'une pièce : « Mur_A, Mur_B… » ou « Marche, Marche_B… ».
+    static List<string> Variantes(int etage, string piece)
+    {
+        var liste = new List<string>();
+        if (Existe(etage, piece + "_A")) liste.Add(piece + "_A");
+        else if (Existe(etage, piece)) liste.Add(piece);
+        else return liste;
+        for (char c = 'B'; c <= 'Z'; c++)
+        {
+            if (!Existe(etage, piece + "_" + c)) break;
+            liste.Add(piece + "_" + c);
+        }
+        return liste;
+    }
+
+    static string Choisir(int etage, string piece, int numero)
+    {
+        var liste = Variantes(etage, piece);
+        if (liste.Count == 0) return piece;
+        return liste[((numero % liste.Count) + liste.Count) % liste.Count];
+    }
+
+    static bool Existe(int etage, string piece) => AssetImporter.GetAtPath(Chemin(etage, piece)) != null;
+
+    static string Chemin(int etage, string piece) => $"{DossierTextures}/Etage{etage}/E{etage}_{piece}.png";
+
     // ---------- Fabrication ----------
 
-    static Material Materiau(int etage, string piece, float repetX, float repetY, bool decoupe = false, Color? teinte = null)
+    static Material Materiau(int etage, string piece, float repetX, float repetY, Color? teinte = null)
     {
         var tex = Texture(etage, piece);
         if (tex == null) return null;
@@ -75,34 +255,54 @@ public static class KitDecors
         mat.mainTexture = tex;
         mat.mainTextureScale = new Vector2(repetX, repetY);
         mat.color = (teinte ?? Color.white) * Luminosite(etage);
-        mat.SetFloat("_Glossiness", 0.15f); // marbre, pierre, bois : peu de reflets
-        if (decoupe)
+        mat.SetFloat("_Glossiness", 0.15f); // marbre, pierre, métal peint : peu de reflets
+        if (piece.StartsWith("Barriere"))
         {
-            // Mode Cutout du shader Standard.
-            mat.SetFloat("_Mode", 1f);
-            mat.SetFloat("_Cutoff", 0.5f);
-            mat.SetOverrideTag("RenderType", "TransparentCutout");
-            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
-            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
-            mat.SetInt("_ZWrite", 1);
-            mat.EnableKeyword("_ALPHATEST_ON");
-            mat.DisableKeyword("_ALPHABLEND_ON");
-            mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            if (Translucides.Contains($"E{etage}_{piece}")) ModeFade(mat);
+            else ModeCutout(mat);
         }
         EditorUtility.SetDirty(mat);
         return mat;
     }
 
+    // Mode Cutout du shader Standard : trous nets.
+    static void ModeCutout(Material mat)
+    {
+        mat.SetFloat("_Mode", 1f);
+        mat.SetFloat("_Cutoff", 0.5f);
+        mat.SetOverrideTag("RenderType", "TransparentCutout");
+        mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+        mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+        mat.SetInt("_ZWrite", 1);
+        mat.EnableKeyword("_ALPHATEST_ON");
+        mat.DisableKeyword("_ALPHABLEND_ON");
+        mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+    }
+
+    // Mode Fade du shader Standard : lueur semi-transparente.
+    static void ModeFade(Material mat)
+    {
+        mat.SetFloat("_Mode", 2f);
+        mat.SetOverrideTag("RenderType", "Transparent");
+        mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        mat.SetInt("_ZWrite", 0);
+        mat.DisableKeyword("_ALPHATEST_ON");
+        mat.EnableKeyword("_ALPHABLEND_ON");
+        mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+    }
+
     static string Arrondi(float v) => (Mathf.Round(v * 100f) / 100f).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture).Replace('.', '_');
 
-    // Texture d'une pièce, avec les réglages d'import attendus (répétée, transparence pour la barrière).
+    // Texture d'une pièce, avec les réglages d'import attendus (répétée, transparence pour les barrières).
     static Texture2D Texture(int etage, string piece)
     {
-        string chemin = $"{DossierTextures}/Etage{etage}/E{etage}_{piece}.png";
+        string chemin = Chemin(etage, piece);
         var imp = AssetImporter.GetAtPath(chemin) as TextureImporter;
         if (imp == null) return null;
-        bool alpha = piece == "Barriere";
+        bool alpha = piece.StartsWith("Barriere");
         if (imp.wrapMode != TextureWrapMode.Repeat || imp.alphaIsTransparency != alpha || imp.isReadable != (piece == "Mur_A"))
         {
             imp.textureType = TextureImporterType.Default;
