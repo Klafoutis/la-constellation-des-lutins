@@ -632,7 +632,7 @@ def mur_ciel():
     """C : grande baie ouverte sur le ciel, nuages et étoiles au loin, petite balustrade."""
     W, H = 512, 768
     img, d = mur_base(80)
-    cx, rayon, haut, bas = 256, 150, 150, 640
+    cx, rayon, haut, bas = 256, 126, 150, 640
     cadre_arche(d, cx, rayon, haut, bas, CIEL_HAUT)
     s = Calque(W, H, (False, False))
     for i in range(10):
@@ -640,16 +640,16 @@ def mur_ciel():
         col = tuple(int(CIEL_HAUT[k] * (1 - t) + CIEL_BAS[k] * t) for k in range(3))
         y0 = haut + i * (bas - haut) / 10
         s.rect(cx - rayon, y0, cx + rayon, y0 + (bas - haut) / 10 + 1, col + (255,))
-    for (x, y, r) in [(180, 230, 9), (300, 200, 12), (350, 300, 7), (210, 330, 6), (260, 260, 5), (150, 380, 6)]:
+    for (x, y, r) in [(200, 240, 9), (300, 215, 11), (330, 310, 7), (215, 330, 6), (260, 270, 5), (170, 390, 6)]:
         scintille(s, x, y, r)
-    nuage(s, 190, 480, 170, NUAGE + (255,))
-    nuage(s, 350, 430, 140, NUAGE + (240,))
-    nuage(s, 280, 560, 220, NUAGE + (255,))
+    nuage(s, 200, 480, 150, NUAGE + (255,))
+    nuage(s, 330, 430, 120, NUAGE + (240,))
+    nuage(s, 270, 560, 190, NUAGE + (255,))
     coller_dans(d, s, masque_arche(W, H, cx, rayon, haut, bas))
     # balustrade dorée en bas de la baie
     d.rect(cx - rayon, 560, cx + rayon, 570, OR_FONCE + (255,))
-    for k in range(9):
-        x = cx - rayon + 16 + k * (2 * rayon - 32) / 8
+    for k in range(8):
+        x = cx - rayon + 16 + k * (2 * rayon - 32) / 7
         d.rect(x - 5, 570, x + 5, bas, OR + (255,))
         d.disque(x, 600, 9, OR + (255,))
     d.rect(cx - rayon - 26, bas, cx + rayon + 26, bas + 18, OR_FONCE + (255,))
@@ -662,20 +662,20 @@ def mur_niche():
     """D : niche en arc avec un amas de cristaux géants lumineux sur un socle."""
     W, H = 512, 768
     img, d = mur_base(81)
-    cx, rayon, haut, bas = 256, 130, 170, 620
+    cx, rayon, haut, bas = 256, 120, 170, 620
     cadre_arche(d, cx, rayon, haut, bas, LAV_FONCE)
     n = Calque(W, H, (False, False))
     # halo doux derrière les cristaux (couleur, pas ombre)
     for k, (rr, col) in enumerate([(200, LAV_MOY), (150, LAV), (100, LAV_CLAIR)]):
         n.disque(cx, 470, rr, col + (255,))
     for (x, y, h, l, a, t) in [(256, 560, 300, 74, 0.0, 0), (200, 565, 210, 56, -0.35, 1), (318, 565, 230, 58, 0.3, 2),
-                               (160, 575, 120, 40, -0.6, 0), (352, 575, 140, 42, 0.62, 1), (236, 578, 120, 40, -0.1, 2)]:
+                               (170, 575, 110, 38, -0.55, 0), (342, 575, 125, 40, 0.55, 1), (236, 578, 120, 40, -0.1, 2)]:
         cristal_face(n, x, y, h, l, a, CRISTAL[t])
     # socle
     n.rect(cx - rayon, 568, cx + rayon, bas, LAV_MOY + (255,))
     n.rect(cx - rayon, 566, cx + rayon, 574, OR_FONCE + (255,))
     for k in range(5):
-        scintille(n, [170, 340, 200, 300, 260][k], [300, 330, 420, 250, 230][k], [9, 7, 6, 8, 6][k])
+        scintille(n, [180, 330, 205, 300, 260][k], [300, 330, 420, 250, 230][k], [9, 7, 6, 8, 6][k])
     coller_dans(d, n, masque_arche(W, H, cx, rayon, haut, bas))
     d.rect(cx - rayon - 26, bas, cx + rayon + 26, bas + 18, OR_FONCE + (255,))
     d.rect(cx - rayon - 22, bas + 3, cx + rayon + 22, bas + 14, NACRE + (255,))
@@ -690,12 +690,12 @@ def mur_fissure():
     fissure(d, 120, 96, 200, 380, 11, 5)
     fissure(d, 200, 380, 140, 600, 12, 4)
     fissure(d, 200, 380, 330, 470, 13, 3)
-    fissure(d, 420, 200, 360, 330, 14, 3)
+    fissure(d, 392, 200, 350, 330, 14, 3)
     for (x, y, h, l, a, t) in [(200, 390, 150, 50, -0.5, 0), (210, 395, 110, 40, 0.35, 1), (190, 400, 80, 30, -1.1, 2),
-                               (360, 335, 90, 34, 0.5, 1), (352, 338, 60, 24, -0.2, 0),
-                               (150, 610, 120, 44, -0.25, 2), (165, 612, 80, 30, 0.4, 0)]:
+                               (350, 335, 80, 32, 0.4, 1), (342, 338, 56, 22, -0.2, 0),
+                               (160, 610, 110, 40, -0.15, 2), (175, 612, 76, 28, 0.4, 0)]:
         cristal_face(d, x, y, h, l, a, CRISTAL[t])
-    for (x, y, r) in [(250, 250, 7), (300, 420, 6), (110, 520, 6)]:
+    for (x, y, r) in [(250, 250, 7), (300, 420, 6), (130, 520, 6)]:
         scintille(d, x, y, r)
     img.alpha_composite(d.rendu())
     return img.convert("RGB")
@@ -706,28 +706,26 @@ def mur_medaillon():
     W, H = 512, 768
     img, d = mur_base(83)
     cx, cy = 256, 380
-    d.disque(cx, cy, 178, NACRE + (255,))
-    d.disque(cx, cy, 170, OR_FONCE + (255,))
-    d.disque(cx, cy, 162, OR + (255,))
-    d.disque(cx, cy, 140, OR_FONCE + (255,))
-    d.disque(cx, cy, 134, LAV_MOY + (255,))
+    f = 150 / 178  # le médaillon reste entre les piliers (motifs entre 96 et 416 px)
+    d.disque(cx, cy, 178 * f, NACRE + (255,))
+    d.disque(cx, cy, 170 * f, OR_FONCE + (255,))
+    d.disque(cx, cy, 162 * f, OR + (255,))
+    d.disque(cx, cy, 140 * f, OR_FONCE + (255,))
+    d.disque(cx, cy, 134 * f, LAV_MOY + (255,))
     for k in range(24):
         a = k * math.pi / 12
-        etoile(d, cx + 151 * math.cos(a), cy + 151 * math.sin(a), 7, OR_CLAIR + (255,), 4, 0.4)
-    # rayons fins qui partent de l'étoile centrale
+        etoile(d, cx + 151 * f * math.cos(a), cy + 151 * f * math.sin(a), 6, OR_CLAIR + (255,), 4, 0.4)
     for k in range(12):
         a = k * math.pi / 6 + math.pi / 12
-        d.ligne([(cx + 40 * math.cos(a), cy + 40 * math.sin(a)), (cx + 125 * math.cos(a), cy + 125 * math.sin(a))], LAV_CLAIR + (255,), 3)
-    # les trois étoiles, reliées comme une constellation
-    trois = [(cx - 70, cy + 34, 34), (cx, cy - 46, 50), (cx + 70, cy + 34, 34)]
+        d.ligne([(cx + 34 * math.cos(a), cy + 34 * math.sin(a)), (cx + 105 * math.cos(a), cy + 105 * math.sin(a))], LAV_CLAIR + (255,), 3)
+    trois = [(cx - 59, cy + 29, 29), (cx, cy - 39, 42), (cx + 59, cy + 29, 29)]
     d.ligne([(x, y) for x, y, _ in trois] + [trois[0][:2]], OR_FONCE + (255,), 7)
     d.ligne([(x, y) for x, y, _ in trois] + [trois[0][:2]], OR + (255,), 4)
     for x, y, r in trois:
         etoile(d, x, y, r + 5, OR_FONCE + (255,), 5, 0.45)
         etoile(d, x, y, r, OR_CLAIR + (255,), 5, 0.45)
         d.disque(x, y, r * 0.22, OR + (255,))
-    # petites étoiles de part et d'autre, comme des éclats du médaillon
-    for (x, y, rr) in [(60, 230, 14), (452, 230, 14), (80, 560, 10), (432, 560, 10)]:
+    for (x, y, rr) in [(122, 200, 13), (390, 200, 13), (124, 575, 10), (388, 575, 10)]:
         etoile(d, x, y, rr + 3, OR_FONCE + (255,), 4, 0.38)
         etoile(d, x, y, rr, OR_CLAIR + (255,), 4, 0.38)
     img.alpha_composite(d.rendu())
@@ -747,10 +745,13 @@ VARIANTES = {
 # ---------------------------------------------------------------------------
 
 
-def mur_bas_base(graine, pierres_visibles=True):
+def mur_bas_base(graine=None, pierres_visibles=True):
+    """Fond commun à TOUS les murs bas : même marbre et mêmes pierres que E4_MurBas_A.
+    Les bords (x < 32 et x > 480) sont donc identiques d'une variante à l'autre, et les
+    motifs restent à l'intérieur : deux murs bas différents se raccordent sans couture."""
     W, H = 512, 256
-    arr = fond_marbre(H, W, LAV_CLAIR, NACRE, graine)
-    c_pierre = pierres(arr, [80, 80], 256, 128, JOINT, graine, y0=48) if pierres_visibles else None
+    arr = fond_marbre(H, W, LAV_CLAIR, NACRE, 31)
+    c_pierre = pierres(arr, [80, 80], 256, 128, JOINT, 5, y0=48)
     arr[208:] = arr[208:] * 0.86 + hexa(LAV_MOY) * 0.14
     arr = assombrir_bas(arr, 180, 0.12)
     img = vers_image(arr).convert("RGBA")
@@ -779,28 +780,36 @@ def balustre(d, x, haut, bas, l, fill, contour):
 
 def mur_bas_balustres():
     """B : balustrade sculptée dans le marbre (peinte à plat, le mur reste plein)."""
-    img, d = mur_bas_base(32, pierres_visibles=False)
-    # fond sombre derrière les balustres, pour qu'on lise les vases et pas les vides
-    d.rect(0, 48, 512, 202, LAV_FONCE + (255,))
-    d.rect(0, 48, 512, 64, NACRE + (255,))
-    d.rect(0, 64, 512, 68, LAV_MOY + (255,))
-    d.rect(0, 186, 512, 202, NACRE + (255,))
-    for k in range(8):
-        balustre(d, 32 + k * 64, 68, 186, 26, NACRE, LAV_MOY)
+    img, d = mur_bas_base()
+    # balustrade encadrée par deux pilastres, loin des bords : le mur voisin garde ses pierres
+    x0, x1 = 40, 472
+    d.rect(x0 - 4, 54, x1 + 4, 198, OR_FONCE + (255,))
+    d.rect(x0, 58, x1, 194, LAV_FONCE + (255,))
+    d.rect(x0, 58, x1, 72, NACRE + (255,))
+    d.rect(x0, 72, x1, 76, LAV_MOY + (255,))
+    d.rect(x0, 180, x1, 194, NACRE + (255,))
+    for k in range(7):
+        balustre(d, x0 + 54 + k * 54, 76, 180, 24, NACRE, LAV_MOY)
+    for xp in (x0, x1 - 28):
+        d.rect(xp, 58, xp + 28, 194, NACRE + (255,))
+        d.rect(xp + 6, 64, xp + 22, 188, LAV_CLAIR + (255,))
+        etoile(d, xp + 14, 126, 9, OR + (255,), 4, 0.38)
     img.alpha_composite(d.rendu())
     return img.convert("RGB")
 
 
 def mur_bas_constellation():
     """C : bandeau lavande avec une constellation dorée qui court d'un mur bas à l'autre."""
-    img, d = mur_bas_base(33)
-    d.rect(0, 84, 512, 168, LAV_MOY + (255,))
-    d.rect(0, 80, 512, 86, OR_FONCE + (255,))
-    d.rect(0, 166, 512, 172, OR_FONCE + (255,))
-    pts = [(0, 130), (70, 108), (140, 140), (210, 112), (256, 130), (326, 108), (396, 140), (466, 112), (512, 130)]
+    img, d = mur_bas_base()
+    # cartouche à bouts arrondis, loin des bords : le mur voisin garde ses pierres
+    for (ext, coul) in [(6, OR_FONCE), (0, LAV_MOY)]:
+        d.rect(84 - ext, 82 - ext, 428 + ext, 170 + ext, coul + (255,))
+        d.disque(84, 126, 44 + ext, coul + (255,))
+        d.disque(428, 126, 44 + ext, coul + (255,))
+    pts = [(70, 126), (140, 104), (210, 140), (256, 112), (302, 140), (372, 104), (442, 126)]
     d.ligne(pts, OR_FONCE + (255,), 5)
     d.ligne(pts, OR + (255,), 2.5)
-    for k, (x, y) in enumerate(pts[:-1]):
+    for k, (x, y) in enumerate(pts):
         r = 17 if k % 2 == 0 else 12
         etoile(d, x, y, r + 3, OR_FONCE + (255,), 4, 0.42)
         etoile(d, x, y, r, OR_CLAIR + (255,), 4, 0.4)
@@ -810,7 +819,7 @@ def mur_bas_constellation():
 
 def mur_bas_cristaux():
     """D : pierres fendues, des cristaux percent le mur bas."""
-    img, d = mur_bas_base(34)
+    img, d = mur_bas_base()
     fissure(d, 140, 48, 200, 150, 21, 4, 6)
     fissure(d, 200, 150, 290, 200, 22, 3, 5)
     fissure(d, 410, 60, 380, 140, 23, 3, 5)
@@ -884,9 +893,13 @@ def pilier_torsade():
     arr = assombrir_bas(arr, 620, 0.12)
     img = vers_image(arr).convert("RGBA")
     d = Calque(W, H, (True, False))
-    for y in range(-128, H + 128, 96):
-        d.poly([(0, y), (W, y - 64), (W, y - 40), (0, y + 24)], OR_FONCE + (255,))
-        d.poly([(0, y + 4), (W, y - 60), (W, y - 44), (0, y + 20)], OR + (255,))
+    # le ruban monte d'exactement un pas (96 px) sur la largeur d'une face : au bord droit,
+    # il arrive à la hauteur où le ruban suivant part du bord gauche. Les faces voisines
+    # et les piliers côte à côte se raccordent donc, même si une face est retournée.
+    PAS = 96
+    for y in range(-2 * PAS, H + 2 * PAS, PAS):
+        d.poly([(0, y), (W, y - PAS), (W, y - PAS + 24), (0, y + 24)], OR_FONCE + (255,))
+        d.poly([(0, y + 4), (W, y - PAS + 4), (W, y - PAS + 20), (0, y + 20)], OR + (255,))
     d.rect(0, 0, W, 70, LAV_MOY + (255,))
     d.rect(0, 62, W, 72, OR_FONCE + (255,))
     d.rect(0, 64, W, 69, OR + (255,))
