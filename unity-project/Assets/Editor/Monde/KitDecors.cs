@@ -45,8 +45,9 @@ public static class KitDecors
     }
 
     // Dalles décoratives d'une salle de côté « taille » (pièces uniques ou par plaques, d'après le LISEZMOI).
-    // Étage 3 : une flaque (E) ou une trappe (F) par salle, et une plaque de lianes (C) une salle sur deux.
+    // Étage 3 : la trappe (F) au centre, une flaque (E) ailleurs, et une plaque de lianes (C) une salle sur deux.
     // Étage 4 : la grande étoile (C) au centre, et une ou deux dalles fendues (E).
+    // (Maquette de la créa : la pièce unique du centre chevauche les quatre cases du milieu.)
     public static List<DalleDecor> DallesDeSalle(int etage, int salle, float taille)
     {
         var dalles = new List<DalleDecor>();
@@ -75,9 +76,21 @@ public static class KitDecors
             dalles.Add(new DalleDecor { materiau = m, position = Centre(c) });
         }
 
+        // Pièce unique au centre de la salle, posée un peu plus haut ; les quatre cases dessous restent au sol de base.
+        void PoserAuCentre(string piece)
+        {
+            var m = Materiau(etage, piece, 1f, 1f);
+            if (m == null) return;
+            dalles.Add(new DalleDecor { materiau = m, position = Vector2.zero, auDessus = true });
+            int mi = cases / 2;
+            prises.Add(new Vector2Int(mi - 1, mi - 1)); prises.Add(new Vector2Int(mi, mi - 1));
+            prises.Add(new Vector2Int(mi - 1, mi)); prises.Add(new Vector2Int(mi, mi));
+        }
+
         if (etage == 3)
         {
-            Poser(salle % 2 == 0 ? "Sol_E" : "Sol_F", CaseLibre());
+            PoserAuCentre("Sol_F");
+            Poser("Sol_E", CaseLibre());
             if (salle % 2 == 1)
             {
                 // Plaque de lianes : deux ou trois cases voisines.
@@ -93,15 +106,7 @@ public static class KitDecors
         }
         else if (etage == 4)
         {
-            var etoile = Materiau(etage, "Sol_C", 1f, 1f);
-            if (etoile != null)
-            {
-                dalles.Add(new DalleDecor { materiau = etoile, position = Vector2.zero, auDessus = true });
-                // Les quatre cases sous l'étoile restent au sol de base.
-                int m = cases / 2;
-                prises.Add(new Vector2Int(m - 1, m - 1)); prises.Add(new Vector2Int(m, m - 1));
-                prises.Add(new Vector2Int(m - 1, m)); prises.Add(new Vector2Int(m, m));
-            }
+            PoserAuCentre("Sol_C");
             for (int k = 0; k < 1 + hasard.Next(2); k++) Poser("Sol_E", CaseLibre());
         }
 
@@ -198,6 +203,14 @@ public static class KitDecors
     // Rambarde ou bord (texture 2 × 0,5).
     public static Material Bord(int etage, float longueur, float hauteur, int numero = 0) =>
         Materiau(etage, Choisir(etage, "Bord", numero), longueur / 2f, hauteur / 0.5f);
+
+    // Pilier (texture 0,5 × 3) de « hauteur » unités. numero : variante (toutes mélangées).
+    public static Material Pilier(int etage, float hauteur, int numero = 0)
+    {
+        var liste = Variantes(etage, "Pilier");
+        if (liste.Count == 0) return null;
+        return Materiau(etage, liste[((numero % liste.Count) + liste.Count) % liste.Count], 1f, hauteur / 3f);
+    }
 
     // Dessus des murs : couleur unie prise au haut de la texture du mur (bande du chaperon), sinon null.
     public static Color? CouleurChaperon(int etage)
