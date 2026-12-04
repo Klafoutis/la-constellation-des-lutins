@@ -5,6 +5,8 @@ using UnityEngine.UI;
 // Règles de la borne Anatidae (points de contrôle 5, 6 et 8), d'après le GDD et le cahier des charges :
 // - Bouton blanc (axe « Coin », Échap au clavier) maintenu 1 s : retour au menu de la borne
 //   (le cahier des charges autorise un appui long de 1,5 s au maximum). Un appui court reste « retour » dans les menus.
+//   Pendant l'appui, un message et une jauge montrent qu'il faut le maintenir ; après un appui trop court,
+//   le message reste 1,5 s pour qu'on ait le temps de le lire.
 // - Inactivité (T74) : après 40 s sans toucher la borne, un message et un compte à rebours de 20 s s'affichent ;
 //   à 60 s, retour au menu de la borne : la progression est perdue et rien n'est envoyé au classement.
 //   Toucher la borne efface le message.
@@ -29,10 +31,19 @@ public class GestionBorne : MonoBehaviour
 
     float derniereAction;
     float appuiBoutonBlanc;
+    bool boutonBlancTenu;
+    float debutAppuiBoutonBlanc;
+    float rappelJusqua; // après un appui trop court, le message reste un moment pour qu'on ait le temps de le lire
     bool retourEnCours;
+
+    const string MessageBoutonBlanc = "Maintiens le bouton blanc pour revenir au menu de la borne";
+    [Tooltip("Durée d'affichage du message après un appui trop court sur le bouton blanc (s)")]
+    [SerializeField] float dureeRappel = 1.5f;
 
     GameObject bandeau;
     TextMeshProUGUI texteBandeau;
+    GameObject jauge;
+    RectTransform remplissageJauge;
 
     // Temps écoulé depuis la dernière action, en secondes réelles.
     public float Inactivite => Time.unscaledTime - derniereAction;
@@ -78,10 +89,18 @@ public class GestionBorne : MonoBehaviour
         // Bouton blanc maintenu : retour au menu de la borne.
         if (Input.GetButton("Coin"))
         {
-            appuiBoutonBlanc += Time.unscaledDeltaTime;
+            // Temps réel depuis la première image où le bouton est vu enfoncé : 1 s quelle que soit la fluidité,
+            // et une image très longue juste avant l'appui (chargement) ne compte pas.
+            if (!boutonBlancTenu) { boutonBlancTenu = true; debutAppuiBoutonBlanc = Time.unscaledTime; }
+            appuiBoutonBlanc = Time.unscaledTime - debutAppuiBoutonBlanc;
             if (appuiBoutonBlanc >= dureeBoutonBlanc) { RetourAuMenu(); return; }
         }
-        else appuiBoutonBlanc = 0f;
+        else
+        {
+            if (boutonBlancTenu) rappelJusqua = Time.unscaledTime + dureeRappel; // relâché trop tôt
+            boutonBlancTenu = false;
+            appuiBoutonBlanc = 0f;
+        }
 
         // Attract mode sur l'écran titre.
         var attract = AttractMode.Instance;
@@ -96,17 +115,23 @@ public class GestionBorne : MonoBehaviour
         if (t >= delaiRetour) { RetourAuMenu(); return; }
 
         bool attractActif = attract != null && attract.Actif;
-        if (appuiBoutonBlanc > 0f)
-            Afficher("Retour au menu de la borne…");
+        if (boutonBlancTenu)
+            Afficher(MessageBoutonBlanc, appuiBoutonBlanc / dureeBoutonBlanc); // la jauge se remplit en 1 s
+        else if (Time.unscaledTime < rappelJusqua)
+            Afficher(MessageBoutonBlanc, 0f);
         else if (t >= delaiMessage && !attractActif)
             Afficher($"Il y a quelqu'un ? Retour à l'accueil dans {Mathf.CeilToInt(delaiRetour - t)} s\nTouche un bouton pour continuer");
         else
             bandeau.SetActive(false);
     }
 
-    void Afficher(string texte)
+    // jaugeRemplie : null = pas de jauge ; sinon remplissage de 0 à 1 (bouton blanc maintenu).
+    void Afficher(string texte, float? jaugeRemplie = null)
     {
         texteBandeau.text = texte;
+        jauge.SetActive(jaugeRemplie.HasValue);
+        if (jaugeRemplie.HasValue)
+            remplissageJauge.anchorMax = new Vector2(Mathf.Clamp01(jaugeRemplie.Value), 1f);
         bandeau.SetActive(true);
     }
 
@@ -130,6 +155,7 @@ public class GestionBorne : MonoBehaviour
         retourEnCours = false;
         derniereAction = Time.unscaledTime;
         appuiBoutonBlanc = 0f;
+        debutAppuiBoutonBlanc = Time.unscaledTime; // bouton toujours tenu : on recompte 1 s
 #endif
     }
 
@@ -150,8 +176,11 @@ public class GestionBorne : MonoBehaviour
         bandeau = new GameObject("Bandeau", typeof(RectTransform), typeof(Image));
         bandeau.transform.SetParent(racine.transform, false);
         var rt = (RectTransform)bandeau.transform;
-        rt.anchorMin = new Vector2(0f, 0.5f);
-        rt.anchorMax = new Vector2(1f, 0.5f);
+        // En bas de l'écran : les menus de la démo (IMGUI) sont dessinés par-dessus le canvas et masqueraient
+        // un bandeau placé au centre.
+        rt.anchorMin = new Vector2(0f, 0f);
+        rt.anchorMax = new Vector2(1f, 0f);
+        rt.pivot = new Vector2(0.5f, 0f);
         rt.sizeDelta = new Vector2(0f, 180f);
         rt.anchoredPosition = Vector2.zero;
         bandeau.GetComponent<Image>().color = new Color(0.05f, 0.06f, 0.14f, 0.9f);
@@ -167,6 +196,28 @@ public class GestionBorne : MonoBehaviour
         texteBandeau.alignment = TextAlignmentOptions.Center;
         texteBandeau.color = new Color(0.95f, 0.75f, 0.25f);
         texteBandeau.raycastTarget = false;
+
+        // Jauge du bouton blanc, en bas du bandeau : elle se remplit pendant qu'on le maintient.
+        jauge = new GameObject("Jauge", typeof(RectTransform), typeof(Image));
+        jauge.transform.SetParent(bandeau.transform, false);
+        var jrt = (RectTransform)jauge.transform;
+        jrt.anchorMin = jrt.anchorMax = new Vector2(0.5f, 0f);
+        jrt.sizeDelta = new Vector2(600f, 14f);
+        jrt.anchoredPosition = new Vector2(0f, 32f);
+        jauge.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.15f);
+        jauge.GetComponent<Image>().raycastTarget = false;
+
+        var remplissage = new GameObject("Remplissage", typeof(RectTransform), typeof(Image));
+        remplissage.transform.SetParent(jauge.transform, false);
+        remplissageJauge = (RectTransform)remplissage.transform;
+        remplissageJauge.anchorMin = Vector2.zero;
+        remplissageJauge.anchorMax = new Vector2(0f, 1f);
+        remplissageJauge.sizeDelta = Vector2.zero;
+        remplissageJauge.anchoredPosition = Vector2.zero;
+        remplissage.GetComponent<Image>().color = new Color(0.95f, 0.75f, 0.25f);
+        remplissage.GetComponent<Image>().raycastTarget = false;
+        jauge.SetActive(false);
+
         bandeau.SetActive(false);
     }
 }
