@@ -3,7 +3,7 @@
 // qui contourne la protection CORS : http://localhost:3000/proxy?url=<adresse de cette API>.
 //
 // Lecture (GET, sans clé) :
-//   ?action=parametres  → réglages du back-office (difficulté, poids maximum)
+//   ?action=parametres  → réglages du back-office (difficulté, poids maximum, couleurs #RRGGBB)
 //   ?action=scores      → meilleurs scores
 //   ?action=stats       → statistiques
 // Écriture (POST, corps JSON avec la clé du jeu « cle ») :

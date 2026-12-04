@@ -19,6 +19,7 @@ public class AttractMode : MonoBehaviour
     GameObject racine, ecranTexte;
     RawImage image;
     TextMeshProUGUI invite;
+    TextMeshProUGUI titreRemplacement;
     VideoPlayer lecteur;
     RenderTexture cible;
     bool videoPrete, videoEnErreur;
@@ -45,6 +46,7 @@ public class AttractMode : MonoBehaviour
     public void Demarrer()
     {
         Actif = true;
+        titreRemplacement.color = GameSettings.CouleurInterface; // couleur d'accent du back-office
         racine.SetActive(true);
         PreparerVideo();
         MontrerVideo(videoPrete && !videoEnErreur);
@@ -140,7 +142,7 @@ public class AttractMode : MonoBehaviour
         image.color = Color.white;
 
         ecranTexte = PleinEcran("Remplacement", racine.transform);
-        var t = Texte("Titre", ecranTexte.transform, new Vector2(0f, 80f), 96, new Color(0.95f, 0.75f, 0.25f));
+        var t = titreRemplacement = Texte("Titre", ecranTexte.transform, new Vector2(0f, 80f), 96, GameSettings.CouleurInterface);
         t.text = titre;
         invite = Texte("Invite", racine.transform, new Vector2(0f, -380f), 44, Color.white);
         invite.text = "Appuie sur Attaque pour jouer";
