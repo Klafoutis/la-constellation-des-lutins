@@ -225,7 +225,7 @@ public class EcranDemo : MonoBehaviour
         moyen.fontSize = Mathf.RoundToInt(32 * k);
         option.fontSize = Mathf.RoundToInt(40 * k);
         petit.fontSize = Mathf.RoundToInt(24 * k);
-        grand.normal.textColor = new Color(0.95f, 0.75f, 0.25f);
+        grand.normal.textColor = GameSettings.CouleurInterface; // couleur d'accent du back-office (Dev C)
         moyen.normal.textColor = petit.normal.textColor = Color.white;
 
         switch (ecran)
@@ -277,7 +277,7 @@ public class EcranDemo : MonoBehaviour
         for (int i = 0; i < lignes.Count; i++)
         {
             bool actif = i == choix;
-            option.normal.textColor = actif ? new Color(0.95f, 0.75f, 0.25f) : new Color(1f, 1f, 1f, 0.75f);
+            option.normal.textColor = actif ? GameSettings.CouleurInterface : new Color(1f, 1f, 1f, 0.75f);
             var r = new Rect(0f, Screen.height * 0.5f + dy + i * h, Screen.width, h);
             GUI.Label(r, actif ? $"▶  {lignes[i]}  ◀" : lignes[i], option);
             var ev = Event.current;

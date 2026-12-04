@@ -36,6 +36,23 @@ public class LutinsManager : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
+    // Couleurs des lutins réglables depuis le back-office (relues au début de chaque partie).
+    void OnEnable() => GameSettings.Changed += AppliquerCouleurs;
+    void OnDisable() => GameSettings.Changed -= AppliquerCouleurs;
+
+    void AppliquerCouleurs()
+    {
+        foreach (var p in players) if (p != null) AppliquerCouleur(p);
+    }
+
+    // Teinte les objets nommés « Corps » du lutin (instance de son matériau : Player1 / Player2 restent intacts).
+    static void AppliquerCouleur(PlayerStats lutin)
+    {
+        var couleur = GameSettings.CouleurLutin(lutin.PlayerIndex);
+        foreach (var r in lutin.GetComponentsInChildren<Renderer>())
+            if (r.name == "Corps") r.material.color = couleur;
+    }
+
     void Start()
     {
         Vector3 start = spawnPoint != null ? spawnPoint.position : transform.position;
@@ -64,6 +81,7 @@ public class LutinsManager : MonoBehaviour
         if (playerMaterials != null && playerMaterials.Length >= index && playerMaterials[index - 1] != null)
             foreach (var r in lutin.GetComponentsInChildren<Renderer>())
                 if (r.name == "Corps") r.sharedMaterial = playerMaterials[index - 1];
+        AppliquerCouleur(lutin);
 
         players.Add(lutin);
         PlayerJoined?.Invoke(lutin);
