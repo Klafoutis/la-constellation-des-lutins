@@ -25,12 +25,27 @@ public static class KitDecors
     // ---------- Règles de placement (LISEZMOI de la créa) ----------
 
     // Sols de remplissage, un par salle, dans l'ordre des salles.
-    // Étage 3 : surtout A, un peu de B, et D (carrelage du labo) pour une salle entière.
-    // Étage 4 : A, B et D (marbre uni) mélangés.
+    // Étages 2 et 3 : A partout (un peu de B mélangé case par case). Étage 4 : A, B et D (marbre uni).
     static readonly Dictionary<int, string[]> Remplissage = new Dictionary<int, string[]>
     {
-        { 3, new[] { "Sol_A", "Sol_B", "Sol_A", "Sol_D", "Sol_A" } },
+        { 2, new[] { "Sol_A" } },
+        { 3, new[] { "Sol_A" } },
         { 4, new[] { "Sol_A", "Sol_B", "Sol_D" } },
+    };
+
+    // Sols mélangés case par case dans le remplissage, et part des cases concernées.
+    static readonly Dictionary<int, (string[] sols, double part)> Melange = new Dictionary<int, (string[], double)>
+    {
+        { 2, (new[] { "Sol_B" }, 0.25) },
+        { 3, (new[] { "Sol_B" }, 0.25) },
+        { 4, (new[] { "Sol_A", "Sol_B", "Sol_D" }, 0.4) },
+    };
+
+    // Familles de murs hauts : un mur prend toutes ses variantes dans une même famille.
+    // Étage 2 : côté maison (A, C, F) deux fois sur trois, côté mine (B, D, E) sinon.
+    static readonly Dictionary<int, string[][]> FamillesDeMurs = new Dictionary<int, string[][]>
+    {
+        { 2, new[] { new[] { "Mur_A", "Mur_C", "Mur_F" }, new[] { "Mur_A", "Mur_C", "Mur_F" }, new[] { "Mur_B", "Mur_D", "Mur_E" } } },
     };
 
     // Barrières semi-transparentes (matériau Fade au lieu de Cutout).
@@ -42,11 +57,14 @@ public static class KitDecors
         public Material materiau;
         public Vector2 position;
         public bool auDessus; // posée un peu plus haut (grande étoile, qui chevauche quatre cases)
+        public bool tournee;  // tournée de 90° (rails dans l'autre sens)
     }
 
     // Dalles décoratives d'une salle de côté « taille » (pièces uniques ou par plaques, d'après le LISEZMOI).
     // Étage 3 : la trappe (F) au centre, une flaque (E) ailleurs, et une plaque de lianes (C) une salle sur deux.
     // Étage 4 : la grande étoile (C) au centre, et une ou deux dalles fendues (E).
+    // Étage 2 : le tapis rond (C) au centre ; une salle sur deux, un coin de galerie de mine en terre battue (F)
+    // traversé par une voie de rails (E), et une ou deux dalles de plancher arraché (D) pour la transition.
     // (Maquette de la créa : la pièce unique du centre chevauche les quatre cases du milieu.)
     public static List<DalleDecor> DallesDeSalle(int etage, int salle, float taille)
     {
@@ -68,12 +86,12 @@ public static class KitDecors
             }
             return new Vector2Int(0, 0);
         }
-        void Poser(string piece, Vector2Int c)
+        void Poser(string piece, Vector2Int c, bool tournee = false)
         {
             var m = Materiau(etage, piece, 1f, 1f);
             if (m == null) return;
             prises.Add(c);
-            dalles.Add(new DalleDecor { materiau = m, position = Centre(c) });
+            dalles.Add(new DalleDecor { materiau = m, position = Centre(c), tournee = tournee });
         }
 
         // Pièce unique au centre de la salle, posée un peu plus haut ; les quatre cases dessous restent au sol de base.
@@ -87,10 +105,36 @@ public static class KitDecors
             prises.Add(new Vector2Int(mi - 1, mi)); prises.Add(new Vector2Int(mi, mi));
         }
 
-        if (etage == 3)
+        if (etage == 2)
+        {
+            PoserAuCentre("Sol_C");
+            if (salle % 2 == 1)
+            {
+                // Galerie : bande de 2 × 3 cases le long d'un bord, rails sur la rangée intérieure, dans la longueur.
+                bool lelongDeX = hasard.Next(2) == 0;        // bande le long d'un mur parallèle à X, sinon à Z
+                int bord = hasard.Next(2) == 0 ? 0 : cases - 2; // côté de la salle
+                int debut = hasard.Next(cases - 2);
+                int rails = bord == 0 ? 1 : 0;               // rangée intérieure de la bande
+                Vector2Int Case(int u, int v) => lelongDeX ? new Vector2Int(u, v) : new Vector2Int(v, u);
+                for (int u = debut; u < debut + 3; u++)
+                    for (int v = 0; v < 2; v++)
+                        Poser(v == rails ? "Sol_E" : "Sol_F", Case(u, bord + v), lelongDeX);
+                // Plancher arraché contre la galerie, au bout de la voie.
+                int bout = debut + 3 < cases ? debut + 3 : debut - 1;
+                var transition = Case(bout, bord + rails);
+                if (!prises.Contains(transition)) Poser("Sol_D", transition);
+                if (hasard.Next(2) == 0)
+                {
+                    var autre = Case(bout, bord + 1 - rails);
+                    if (!prises.Contains(autre)) Poser("Sol_D", autre);
+                }
+            }
+        }
+        else if (etage == 3)
         {
             PoserAuCentre("Sol_F");
             Poser("Sol_E", CaseLibre());
+            for (int k = 0; k < 1 + hasard.Next(2); k++) Poser("Sol_D", CaseLibre()); // tôles cassées
             if (salle % 2 == 1)
             {
                 // Plaque de lianes : deux ou trois cases voisines.
@@ -110,15 +154,17 @@ public static class KitDecors
             for (int k = 0; k < 1 + hasard.Next(2); k++) Poser("Sol_E", CaseLibre());
         }
 
-        // Mélange des sols de remplissage case par case, pour casser la répétition :
-        // étage 3, un peu de B dans le A (pas dans la salle carrelée D, pavée en entier) ;
-        // étage 4, A, B et D mélangés. Autres étages : A et B.
+        // Mélange des sols de remplissage case par case, pour casser la répétition (règle Melange).
         string base_ = SolDeSalle(etage, salle);
-        var autres = SolsDeRemplissage(etage);
-        autres.Remove(base_);
-        if (etage == 3) autres.Remove("Sol_D");
-        double part = etage == 3 ? 0.25 : 0.4;
-        if (!(etage == 3 && base_ == "Sol_D") && autres.Count > 0)
+        var autres = new List<string>();
+        double part = 0.3;
+        if (Melange.TryGetValue(etage, out var melange))
+        {
+            foreach (var p in melange.sols) if (p != base_ && Existe(etage, p)) autres.Add(p);
+            part = melange.part;
+        }
+        else foreach (var p in new[] { "Sol_A", "Sol_B" }) if (p != base_ && Existe(etage, p)) autres.Add(p);
+        if (autres.Count > 0)
             for (int x = 0; x < cases; x++)
                 for (int y = 0; y < cases; y++)
                 {
@@ -166,6 +212,12 @@ public static class KitDecors
         if (liste.Count == 0) return segments;
         int n = Mathf.Max(1, Mathf.RoundToInt(longueur / 2f));
         var hasard = new System.Random(etage * 7919 + graine * 31 + (haut ? 1 : 0));
+        if (haut && FamillesDeMurs.TryGetValue(etage, out var familles))
+        {
+            var famille = new List<string>();
+            foreach (var p in familles[hasard.Next(familles.Length)]) if (liste.Contains(p)) famille.Add(p);
+            if (famille.Count > 0) liste = famille;
+        }
         string precedent = null;
         for (int k = 0; k < n; k++)
         {
@@ -173,8 +225,8 @@ public static class KitDecors
             int essais = 0;
             do
             {
-                // Poids : A compte triple pour les murs hauts ; les murs bas se mélangent librement.
-                int total = liste.Count + (haut ? 2 : 0);
+                // Poids : le mur A (le plus sobre) compte triple pour les murs hauts ; les murs bas se mélangent librement.
+                int total = liste.Count + (haut && liste[0] == "Mur_A" ? 2 : 0);
                 int t = hasard.Next(total);
                 piece = t < liste.Count ? liste[t] : liste[0];
             } while (piece == precedent && liste.Count > 1 && ++essais < 20);
