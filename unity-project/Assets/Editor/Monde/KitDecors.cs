@@ -302,6 +302,49 @@ public static class KitDecors
 
     // ---------- Fabrication ----------
 
+    const string CheminCube = "Assets/Materials/Monde/Kit/CubeKit.asset";
+
+    // Cube de côté 1 dont les quatre faces latérales ont la texture à l'endroit (haut de l'image en haut,
+    // gauche à gauche vu de l'extérieur). Dessus : u selon X, v selon Z. Enregistré dans le dossier du kit.
+    public static Mesh CubeKit()
+    {
+        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(CheminCube);
+        if (mesh != null) return mesh;
+        if (!AssetDatabase.IsValidFolder("Assets/Materials/Monde")) AssetDatabase.CreateFolder("Assets/Materials", "Monde");
+        if (!AssetDatabase.IsValidFolder(DossierMateriaux)) AssetDatabase.CreateFolder("Assets/Materials/Monde", "Kit");
+
+        const float d = 0.5f;
+        // Chaque face : bas-gauche, bas-droite, haut-droite, haut-gauche, vus de l'extérieur.
+        var faces = new[]
+        {
+            new[] { new Vector3(-d, -d, -d), new Vector3(d, -d, -d), new Vector3(d, d, -d), new Vector3(-d, d, -d) }, // -Z
+            new[] { new Vector3(d, -d, d), new Vector3(-d, -d, d), new Vector3(-d, d, d), new Vector3(d, d, d) },     // +Z
+            new[] { new Vector3(d, -d, -d), new Vector3(d, -d, d), new Vector3(d, d, d), new Vector3(d, d, -d) },     // +X
+            new[] { new Vector3(-d, -d, d), new Vector3(-d, -d, -d), new Vector3(-d, d, -d), new Vector3(-d, d, d) }, // -X
+            new[] { new Vector3(-d, d, -d), new Vector3(d, d, -d), new Vector3(d, d, d), new Vector3(-d, d, d) },     // +Y
+            new[] { new Vector3(-d, -d, d), new Vector3(d, -d, d), new Vector3(d, -d, -d), new Vector3(-d, -d, -d) }, // -Y
+        };
+        var sommets = new List<Vector3>();
+        var uvs = new List<Vector2>();
+        var triangles = new List<int>();
+        foreach (var f in faces)
+        {
+            int i = sommets.Count;
+            sommets.AddRange(f);
+            uvs.Add(new Vector2(0f, 0f)); uvs.Add(new Vector2(1f, 0f)); uvs.Add(new Vector2(1f, 1f)); uvs.Add(new Vector2(0f, 1f));
+            triangles.AddRange(new[] { i, i + 3, i + 2, i, i + 2, i + 1 });
+        }
+        mesh = new Mesh { name = "CubeKit" };
+        mesh.SetVertices(sommets);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        AssetDatabase.CreateAsset(mesh, CheminCube);
+        return mesh;
+    }
+
     static Material Materiau(int etage, string piece, float repetX, float repetY, Color? teinte = null)
     {
         var tex = Texture(etage, piece);

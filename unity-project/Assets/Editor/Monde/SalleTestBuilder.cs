@@ -789,9 +789,14 @@ public static class SalleTestBuilder
     }
 
     // Matériau du kit de décors, s'il existe pour cet étage (sinon la couleur provisoire reste).
+    // Les pièces en cube prennent le cube du kit : sur le cube de Unity, la texture est à l'envers sur
+    // certaines faces latérales (un mur vu d'un côté avait ses motifs tête en bas).
     static void Kit(GameObject go, Material materiau)
     {
-        if (materiau != null) go.GetComponent<Renderer>().sharedMaterial = materiau;
+        if (materiau == null) return;
+        go.GetComponent<Renderer>().sharedMaterial = materiau;
+        var filtre = go.GetComponent<MeshFilter>();
+        if (filtre != null && filtre.sharedMesh != null && filtre.sharedMesh.name == "Cube") filtre.sharedMesh = KitDecors.CubeKit();
     }
 
     static void Teinte(GameObject go, Color couleur)
