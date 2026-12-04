@@ -666,7 +666,7 @@ public static class SalleTestBuilder
         foreach (var d in KitDecors.DallesDeSalle(etageEnCours, salle, taille.x))
         {
             var dalle = Primitive(PrimitiveType.Quad, "Dalle", parent, new Vector3(d.position.x, d.auDessus ? 0.018f : 0.012f, d.position.y), new Vector3(2f, 2f, 1f));
-            dalle.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            dalle.transform.localRotation = Quaternion.Euler(90f, d.tournee ? 90f : 0f, 0f);
             var r = dalle.GetComponent<Renderer>();
             r.sharedMaterial = d.materiau;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -702,7 +702,7 @@ public static class SalleTestBuilder
         if (haut)
             for (int k = 0; k <= segments.Count; k++)
                 if (k % 2 == 0 || k == segments.Count) // tous les deux segments, et toujours aux deux bouts
-                    PoserPilier(mur.transform.parent, centreBas + axe * (-longueur * 0.5f + pas * k), hauteur);
+                    PoserPilier(mur.transform.parent, centreBas + axe * (-longueur * 0.5f + pas * k), hauteur, alongZ);
         var couleur = KitDecors.CouleurChaperon(etageEnCours);
         if (couleur == null) return;
         var tailleChaperon = alongZ ? new Vector3(Epaisseur + 0.04f, 0.06f, longueur) : new Vector3(longueur, 0.06f, Epaisseur + 0.04f);
@@ -710,19 +710,22 @@ public static class SalleTestBuilder
         Teinte(chaperon, couleur.Value);
     }
 
-    static void PoserPilier(Transform parent, Vector3 piedLocal, float hauteur)
+    static void PoserPilier(Transform parent, Vector3 piedLocal, float hauteur, bool alongZ)
     {
         var monde = parent.TransformPoint(piedLocal);
         var cle = new Vector3Int(Mathf.RoundToInt(monde.x * 20f), Mathf.RoundToInt(monde.y * 20f), Mathf.RoundToInt(monde.z * 20f));
         if (!piliersPoses.Add(cle)) return;
         var materiau = KitDecors.Pilier(etageEnCours, hauteur, compteurPieces++);
         if (materiau == null) return;
+        // LISEZMOI de la créa : 0,5 de large, engagé dans le mur, 0,125 de saillie de chaque côté.
         const float cote = 0.5f;
-        var pilier = Primitive(PrimitiveType.Cube, "Pilier", parent, piedLocal + Vector3.up * hauteur * 0.5f, new Vector3(cote, hauteur, cote));
+        float profondeur = Epaisseur + 0.25f;
+        var taillePilier = alongZ ? new Vector3(profondeur, hauteur, cote) : new Vector3(cote, hauteur, profondeur);
+        var pilier = Primitive(PrimitiveType.Cube, "Pilier", parent, piedLocal + Vector3.up * hauteur * 0.5f, taillePilier);
         Kit(pilier, materiau);
         var couleur = KitDecors.CouleurChaperon(etageEnCours);
         if (couleur == null) return;
-        var chapiteau = Primitive(PrimitiveType.Cube, "Chapiteau", parent, piedLocal + Vector3.up * (hauteur + 0.06f), new Vector3(cote + 0.1f, 0.12f, cote + 0.1f));
+        var chapiteau = Primitive(PrimitiveType.Cube, "Chapiteau", parent, piedLocal + Vector3.up * (hauteur + 0.06f), taillePilier + new Vector3(0.1f, 0f, 0.1f) - Vector3.up * (hauteur - 0.12f));
         Teinte(chapiteau, couleur.Value);
     }
 
