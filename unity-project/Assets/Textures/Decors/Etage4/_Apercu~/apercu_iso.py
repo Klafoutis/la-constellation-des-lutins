@@ -4,8 +4,28 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 SRC, OUT = sys.argv[1], sys.argv[2]
-tex = {n: Image.open(f"{SRC}/E4_{n}.png").convert("RGBA") for n in
+E = sys.argv[3] if len(sys.argv) > 3 else "E4"
+CIEL = {"E4": ((185, 200, 255), (246, 239, 255)), "E3": ((34, 40, 46), (70, 82, 86))}[E]
+DESSUS, DESSUS2 = {"E4": ((168, 150, 222, 255), (196, 182, 234, 255)), "E3": ((78, 86, 92, 255), (112, 122, 128, 255))}[E]
+tex = {n: Image.open(f"{SRC}/{E}_{n}.png").convert("RGBA") for n in
        ["Sol_A", "Sol_B", "Mur_A", "Mur_B", "MurBas_A", "Pilier", "Marche", "Bord", "Barriere"]}
+VARIANTES = len(sys.argv) > 4 and sys.argv[4] == "variantes"
+if VARIANTES:
+    for n in ["Sol_C", "Sol_D", "Sol_E"] + ([] if E == "E4" else ["Sol_F"]) + ["Mur_C", "Mur_D", "Mur_E", "Mur_F"]:
+        tex[n] = Image.open(f"{SRC}/{E}_{n}.png").convert("RGBA")
+    for n in ["MurBas_B", "MurBas_C", "MurBas_D", "Barriere_B", "Barriere_C", "Pilier_B", "Bord_B", "Marche_B"]:
+        tex[n] = Image.open(f"{SRC}/{E}_{n}.png").convert("RGBA")
+
+
+def mb(k):
+    """Mur bas de la position k : les variantes tournent si on montre les variantes."""
+    return ["MurBas_B", "MurBas_C", "MurBas_D", "MurBas_A"][k % 4] if VARIANTES else "MurBas_A"
+
+
+PIL_B = "Pilier_B" if VARIANTES else "Pilier"
+BORD = "Bord_B" if VARIANTES else "Bord"
+MARCHE = "Marche_B" if VARIANTES else "Marche"
+BARR = (sys.argv[5] if len(sys.argv) > 5 else "Barriere_B") if VARIANTES else "Barriere"
 K = 2  # suréchantillonnage
 k = 58 * K  # pixels écran par unité
 W, H = 1600 * K, 1000 * K
@@ -19,7 +39,7 @@ def ecran(p):
 
 ciel = np.zeros((H, W, 3), np.float32)
 t = np.linspace(0, 1, H)[:, None]
-for c0, c1 in [((185, 200, 255), (246, 239, 255))]:
+for c0, c1 in [CIEL]:
     ciel[:] = (np.array(c0) * (1 - t) + np.array(c1) * t)[:, None, :][:, 0][:, None, :]
 img = Image.fromarray(ciel.astype(np.uint8)).convert("RGBA")
 
@@ -55,29 +75,43 @@ N = 6  # 6 × 6 dalles de 2 unités
 rng = np.random.default_rng(2)
 for i in range(N):
     for j in range(N):
-        t = tex["Sol_B"] if rng.random() < 0.3 else tex["Sol_A"]
+        if VARIANTES:
+            # une pièce maîtresse (C) au centre, quelques dalles spéciales, le reste en A, B et E
+            if E == "E4":
+                special = {(2, 2): "Sol_C", (1, 4): "Sol_E", (4, 1): "Sol_E"}
+                remplissage = ["Sol_A", "Sol_A", "Sol_B", "Sol_D", "Sol_D"]
+            else:
+                # E3 : la flaque et la trappe sont des pièces uniques, les lianes vont par plaques ;
+                # le carrelage (D) sert à paver toute une salle de labo, pas une case isolée
+                special = {(2, 2): "Sol_F", (4, 4): "Sol_E", (0, 3): "Sol_C", (0, 4): "Sol_C", (1, 4): "Sol_C", (1, 5): "Sol_C"}
+                remplissage = ["Sol_A", "Sol_A", "Sol_A", "Sol_B"]
+            nom = special.get((i, j)) or rng.choice(remplissage)
+            t = tex[nom]
+        else:
+            t = tex["Sol_B"] if rng.random() < 0.3 else tex["Sol_A"]
         face(t, (2 * i, 2 * j, 0), (2, 0, 0), (0, 2, 0))
 
 # mur haut au fond (y = 0), face tournée vers la caméra
 for i in range(N):
-    face(tex["Mur_A" if i % 2 else "Mur_B"], (2 * i, 0, 3), (2, 0, 0), (0, 0, -3), 0.97)
-plat((168, 150, 222, 255), [(0, -0.3, 3), (12, -0.3, 3), (12, 0, 3), (0, 0, 3)])
+    nom_mur = ["Mur_C", "Mur_D", "Mur_E", "Mur_F", "Mur_A", "Mur_B"][i] if VARIANTES else ("Mur_A" if i % 2 else "Mur_B")
+    face(tex[nom_mur], (2 * i, 0, 3), (2, 0, 0), (0, 0, -3), 0.97)
+plat(DESSUS, [(0, -0.3, 3), (12, -0.3, 3), (12, 0, 3), (0, 0, 3)])
 # mur bas à gauche (x = 0)
 for j in range(N):
-    face(tex["MurBas_A"], (0, 2 * j + 2, 1), (0, -2, 0), (0, 0, -1), 0.86)
-plat((168, 150, 222, 255), [(-0.3, 0, 1), (0, 0, 1), (0, 12, 1), (-0.3, 12, 1)])
+    face(tex[mb(j)], (0, 2 * j + 2, 1), (0, -2, 0), (0, 0, -1), 0.86)
+plat(DESSUS, [(-0.3, 0, 1), (0, 0, 1), (0, 12, 1), (-0.3, 12, 1)])
 # piliers entre les murs du fond
 for i in range(0, N + 1, 2):
     x = 2 * i - 0.25
-    face(tex["Pilier"], (x, 0.25, 3.1), (0.5, 0, 0), (0, 0, -3.1), 1.0)
-    face(tex["Pilier"], (x + 0.5, 0.25, 3.1), (0, -0.5, 0), (0, 0, -3.1), 0.86)
-    plat((196, 182, 234, 255), [(x, -0.25, 3.1), (x + 0.5, -0.25, 3.1), (x + 0.5, 0.25, 3.1), (x, 0.25, 3.1)])
+    face(tex[PIL_B if i % 4 == 2 else "Pilier"], (x, 0.25, 3.1), (0.5, 0, 0), (0, 0, -3.1), 1.0)
+    face(tex[PIL_B if i % 4 == 2 else "Pilier"], (x + 0.5, 0.25, 3.1), (0, -0.5, 0), (0, 0, -3.1), 0.86)
+    plat(DESSUS2, [(x, -0.25, 3.1), (x + 0.5, -0.25, 3.1), (x + 0.5, 0.25, 3.1), (x, 0.25, 3.1)])
 
 # estrade au fond à droite : 2 × 4 unités, hauteur 1, quatre marches devant
 px0, px1, py0, py1 = 8, 12, 0, 2
 for xx in (8, 10):
     face(tex["Sol_A"], (xx, py0, 1), (2, 0, 0), (0, 2, 0))
-    face(tex["Bord"], (xx, py1, 1), (2, 0, 0), (0, 0, -0.5), 0.92)
+    face(tex[BORD], (xx, py1, 1), (2, 0, 0), (0, 0, -0.5), 0.92)
 for xx in (8, 10):
     face(tex["MurBas_A"], (xx, py1, 0.5), (2, 0, 0), (0, 0, -0.5), 0.92)
 # marches de 0,25 de haut et 0,5 de profondeur devant l'estrade, sur 2 de large (x 8 → 10)
@@ -85,8 +119,8 @@ for s in range(4):
     h = 1 - s * 0.25
     y = py1 + s * 0.5
     face(tex["Sol_A"].crop((0, 0, 512, 128)), (8, y, h), (2, 0, 0), (0, 0.5, 0))
-    face(tex["Marche"], (8, y + 0.5, h), (2, 0, 0), (0, 0, -0.25), 0.92)
-    face(tex["Marche"], (10, y + 0.5, h), (0, -0.5, 0), (0, 0, -h), 0.82)
+    face(tex[MARCHE], (8, y + 0.5, h), (2, 0, 0), (0, 0, -0.25), 0.92)
+    face(tex[MARCHE], (10, y + 0.5, h), (0, -0.5, 0), (0, 0, -h), 0.82)
 
 # lutins
 for (lx, ly, col) in [(5.2, 6.4, (230, 38, 38)), (7.0, 7.6, (40, 110, 230))]:
@@ -101,14 +135,14 @@ for i in range(N):
         # passage de 1,6 au centre de la dalle : montants du mur bas et barrière
         face(tex["MurBas_A"].crop((0, 0, 26, 256)), (6, 12, 1), (0.2, 0, 0), (0, 0, -1), 0.92)
         face(tex["MurBas_A"].crop((486, 0, 512, 256)), (7.8, 12, 1), (0.2, 0, 0), (0, 0, -1), 0.92)
-        face(tex["Barriere"], (6.2, 12, 1), (1.6, 0, 0), (0, 0, -1), 1.0)
+        face(tex[BARR], (6.2, 12, 1), (1.6, 0, 0), (0, 0, -1), 1.0)
         continue
-    face(tex["MurBas_A"], (2 * i, 12, 1), (2, 0, 0), (0, 0, -1), 0.92)
-plat((168, 150, 222, 255), [(0, 12, 1), (6, 12, 1), (6, 12.3, 1), (0, 12.3, 1)])
-plat((168, 150, 222, 255), [(8, 12, 1), (12, 12, 1), (12, 12.3, 1), (8, 12.3, 1)])
+    face(tex[mb(i + 1)], (2 * i, 12, 1), (2, 0, 0), (0, 0, -1), 0.92)
+plat(DESSUS, [(0, 12, 1), (6, 12, 1), (6, 12.3, 1), (0, 12.3, 1)])
+plat(DESSUS, [(8, 12, 1), (12, 12, 1), (12, 12.3, 1), (8, 12.3, 1)])
 for j in range(N):
-    face(tex["MurBas_A"], (12, 2 * j + 2, 1), (0, -2, 0), (0, 0, -1), 0.84)
-plat((168, 150, 222, 255), [(12, 0, 1), (12.3, 0, 1), (12.3, 12.3, 1), (12, 12.3, 1)])
+    face(tex[mb(j + 2)], (12, 2 * j + 2, 1), (0, -2, 0), (0, 0, -1), 0.84)
+plat(DESSUS, [(12, 0, 1), (12.3, 0, 1), (12.3, 12.3, 1), (12, 12.3, 1)])
 
 img = img.resize((W // K, H // K), Image.LANCZOS)
 img.convert("RGB").save(OUT)
