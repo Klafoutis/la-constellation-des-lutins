@@ -129,6 +129,7 @@ public class GestionBorne : MonoBehaviour
     void Afficher(string texte, float? jaugeRemplie = null)
     {
         texteBandeau.text = texte;
+        texteBandeau.color = remplissageJauge.GetComponent<Image>().color = GameSettings.CouleurInterface; // back-office
         jauge.SetActive(jaugeRemplie.HasValue);
         if (jaugeRemplie.HasValue)
             remplissageJauge.anchorMax = new Vector2(Mathf.Clamp01(jaugeRemplie.Value), 1f);

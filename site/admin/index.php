@@ -1,5 +1,6 @@
 <?php
-// Back-office (T66) : réglage de la difficulté et du poids maximum, lus par le jeu au lancement.
+// Back-office (T66) : réglage de la difficulté, du poids maximum et des couleurs (lutins, lumière de la tour,
+// interface), lus par le jeu au début de chaque partie.
 // Protégé par un mot de passe (hash dans config.php) ; formulaires protégés contre le CSRF.
 require __DIR__ . '/../lib.php';
 
@@ -35,17 +36,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && jeton_valide()) {
     } elseif ($quoi === 'parametres' && !empty($_SESSION['admin'])) {
         $difficulte = filter_var($_POST['difficulte'] ?? '', FILTER_VALIDATE_FLOAT);
         $poidsMax = filter_var($_POST['poidsMax'] ?? '', FILTER_VALIDATE_FLOAT);
+        $couleurs = [];
+        foreach (array_keys(COULEURS) as $cle) $couleurs[$cle] = couleur_valide((string) ($_POST[$cle] ?? ''));
         if ($difficulte === false || $difficulte < 0.5 || $difficulte > 2) {
             $erreur = 'La difficulté doit être entre 0,5 et 2.';
         } elseif ($poidsMax === false || $poidsMax < 5 || $poidsMax > 100) {
             $erreur = 'Le poids maximum doit être entre 5 et 100.';
+        } elseif (in_array(null, $couleurs, true)) {
+            $erreur = 'Une couleur n\'est pas valide (format #RRGGBB).';
         } else {
             modifier_json('parametres', [], fn($p) => array_merge($p, [
                 'difficulte' => round($difficulte, 2),
                 'poidsMax'   => round($poidsMax, 1),
-            ]));
+            ], $couleurs));
             $message = 'Réglages enregistrés : ils s\'appliquent à la prochaine partie lancée sur la borne.';
         }
+    } elseif ($quoi === 'couleurs_origine' && !empty($_SESSION['admin'])) {
+        $origine = array_intersect_key(PARAMETRES_PAR_DEFAUT, COULEURS);
+        modifier_json('parametres', [], fn($p) => array_merge($p, $origine));
+        $message = 'Couleurs d\'origine remises : elles s\'appliquent à la prochaine partie lancée sur la borne.';
     }
 }
 
@@ -93,7 +102,21 @@ $p = parametres();
                 <input type="number" name="poidsMax" min="5" max="100" step="1" value="<?= h((string) $p['poidsMax']) ?>" required>
             </label>
             <p class="aide">Valeur affichée par la jauge de poids. Au-delà, le lutin ralentit (ce n'est pas une limite).</p>
+            <div class="couleurs">
+                <?php foreach (COULEURS as $cle => $libelle): ?>
+                    <label class="couleur"><?= h($libelle) ?>
+                        <input type="color" name="<?= h($cle) ?>" value="<?= h(strtolower((string) $p[$cle])) ?>" required>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <p class="aide">Lutins : couleur du corps. Lumière : teinte de l'éclairage de la tour (blanc = d'origine,
+                bleu = nuit, orange = crépuscule). Interface : couleur d'accent des menus et des écrans de la borne.</p>
             <button type="submit">Enregistrer</button>
+        </form>
+        <form method="post" class="centre">
+            <input type="hidden" name="jeton" value="<?= h($_SESSION['jeton']) ?>">
+            <input type="hidden" name="quoi" value="couleurs_origine">
+            <button type="submit" class="secondaire">Remettre les couleurs d'origine</button>
         </form>
         <form method="post" class="centre">
             <input type="hidden" name="jeton" value="<?= h($_SESSION['jeton']) ?>">

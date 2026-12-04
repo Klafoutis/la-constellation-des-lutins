@@ -20,7 +20,11 @@ public class ServeurDuJeu : MonoBehaviour
     [SerializeField] float delaiMax = 8f;
 
     [Serializable] class Config { public string url; public string cle; }
-    [Serializable] class Parametres { public float difficulte = 1f; public float poidsMax = 25f; }
+    [Serializable] class Parametres
+    {
+        public float difficulte = 1f; public float poidsMax = 25f;
+        public string couleurLutin1, couleurLutin2, couleurLumiere, couleurInterface; // #RRGGBB
+    }
     [Serializable] class Debut { public string cle; public int joueurs; }
     [Serializable] class Fin { public string cle; public bool victoire; public int temps; public int etage; public int salle; public int salles; }
     [Serializable] class Score { public string cle; public string nom; public int points; public int temps; public int etage; public int salle; }
@@ -40,6 +44,7 @@ public class ServeurDuJeu : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(this); return; }
         Instance = this;
+        CouleursDuJeu.Assurer(gameObject); // lumière de la tour réglée depuis le back-office
     }
 
     void OnEnable()
@@ -168,8 +173,20 @@ public class ServeurDuJeu : MonoBehaviour
             GameSettings.Difficulty = Mathf.Clamp(p.difficulte, 0.5f, 2f);
             GameSettings.MaxWeight = Mathf.Clamp(p.poidsMax, 5f, 100f);
             Ennemi.AppliquerDifficulte();
-            Debug.Log($"Site du jeu : difficulté {GameSettings.Difficulty}, poids maximum {GameSettings.MaxWeight}");
+            // Une couleur absente ou mal écrite garde sa valeur actuelle.
+            LireCouleur(p.couleurLutin1, ref GameSettings.CouleurLutin1);
+            LireCouleur(p.couleurLutin2, ref GameSettings.CouleurLutin2);
+            LireCouleur(p.couleurLumiere, ref GameSettings.CouleurLumiere);
+            LireCouleur(p.couleurInterface, ref GameSettings.CouleurInterface);
+            GameSettings.RaiseChanged(); // lutins, lumière et écrans prennent les nouvelles couleurs
+            Debug.Log($"Site du jeu : difficulté {GameSettings.Difficulty}, poids maximum {GameSettings.MaxWeight}, " +
+                      $"couleurs {p.couleurLutin1} {p.couleurLutin2} {p.couleurLumiere} {p.couleurInterface}");
         }
+    }
+
+    static void LireCouleur(string hex, ref Color couleur)
+    {
+        if (!string.IsNullOrEmpty(hex) && ColorUtility.TryParseHtmlString(hex, out var c)) couleur = c;
     }
 
     IEnumerator Envoyer(string action, string json)

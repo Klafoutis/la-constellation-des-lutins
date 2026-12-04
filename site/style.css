@@ -232,6 +232,8 @@ body:not(.tour) main { max-width: 620px; margin: 0 auto; padding: 1rem; }
     background: var(--metal-fonce); color: var(--lueur); border: 3px solid var(--encre); border-radius: 8px;
 }
 .formulaire input:focus { outline: 3px solid var(--cuivre); outline-offset: 1px; }
+.couleurs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 1rem; }
+.formulaire input[type="color"] { height: 2.8rem; padding: .25rem; cursor: pointer; }
 .aide { color: #b8c7bf; font-size: .88rem; margin: .35rem 0 0; }
 button {
     margin-top: 1.3rem; padding: .65rem 1.4rem; font: inherit; font-weight: 800; cursor: pointer;
