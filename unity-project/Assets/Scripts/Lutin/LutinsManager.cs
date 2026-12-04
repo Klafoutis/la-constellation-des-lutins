@@ -29,6 +29,7 @@ public class LutinsManager : MonoBehaviour
     {
         Instance = this;
         TirageBonus.NouvellePartie(); // une scène de jeu chargée = une nouvelle partie
+        HudJeu.Assurer(gameObject); // vie, poids et objets des lutins, chrono, boss (Dev C)
     }
 
     void OnDestroy()

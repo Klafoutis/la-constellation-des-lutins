@@ -59,6 +59,7 @@ public class EcranDemo : MonoBehaviour
     void Update()
     {
         GestionBorne.EcranTitre = ecran == Ecran.Titre; // l'attract mode ne démarre que sur l'écran titre
+        HudJeu.MenuAffiche = ecran == Ecran.Titre || ecran == Ecran.ChoixEtage || ecran == Ecran.ChoixSalle; // HUD caché dans les menus
         switch (ecran)
         {
             case Ecran.Titre:
@@ -293,6 +294,13 @@ public class EcranDemo : MonoBehaviour
 
     void Hud(float k)
     {
+        if (HudJeu.Instance != null)
+        {
+            // Le vrai HUD (Dev C) affiche les lutins, le chrono et le boss : il ne reste ici que le mode test.
+            if (modeTest != null)
+                GUI.Label(new Rect(20f * k, Screen.height - 50f * k, 800f * k, 40f * k), modeTest, petit);
+            return;
+        }
         var m = LutinsManager.Instance;
         if (m != null)
             for (int i = 0; i < m.Players.Count; i++)
