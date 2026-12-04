@@ -6,7 +6,26 @@ date_default_timezone_set('Europe/Paris');
 const PARAMETRES_PAR_DEFAUT = [
     'difficulte' => 1.0,   // multiplie la vie et les dégâts des ennemis (0,5 à 2)
     'poidsMax'   => 25.0,  // « poids maximum » affiché par la jauge (pas une limite)
+    // Couleurs (#RRGGBB). Par défaut, celles d'origine du jeu : rien ne change tant qu'on n'y touche pas.
+    'couleurLutin1'    => '#E62626', // corps du lutin 1 (Player1.mat)
+    'couleurLutin2'    => '#3366F2', // corps du lutin 2 (Player2.mat)
+    'couleurLumiere'   => '#FFFFFF', // lumière principale de la tour (blanc = éclairage d'origine)
+    'couleurInterface' => '#F2BF40', // couleur d'accent des écrans de la borne (or)
 ];
+
+// Libellés des couleurs réglables dans le back-office.
+const COULEURS = [
+    'couleurLutin1'    => 'Couleur du lutin 1',
+    'couleurLutin2'    => 'Couleur du lutin 2',
+    'couleurLumiere'   => 'Lumière de la tour',
+    'couleurInterface' => 'Couleur de l\'interface',
+];
+
+// Une couleur valide est au format #RRGGBB ; renvoie null sinon.
+function couleur_valide(string $c): ?string
+{
+    return preg_match('/^#[0-9a-fA-F]{6}$/', $c) ? strtoupper($c) : null;
+}
 
 function config(): array
 {

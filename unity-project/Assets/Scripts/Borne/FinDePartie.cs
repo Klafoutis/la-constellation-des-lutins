@@ -21,7 +21,7 @@ public class FinDePartie : MonoBehaviour
 
     const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     static readonly Color Fond = new Color(0.05f, 0.06f, 0.14f, 0.92f);
-    static readonly Color Or = new Color(0.95f, 0.75f, 0.25f);
+    static Color Or => GameSettings.CouleurInterface; // couleur d'accent réglable depuis le back-office
     static readonly Color TexteClair = new Color(0.94f, 0.94f, 0.98f);
     static readonly Color TexteDoux = new Color(0.68f, 0.7f, 0.82f);
 
