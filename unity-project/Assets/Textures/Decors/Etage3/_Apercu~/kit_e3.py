@@ -488,28 +488,46 @@ def sol_lianes():
     return img.convert("RGB")
 
 
-def sol_carrelage():
-    """D : carrelage de labo vert-gris, quelques fissures et un carreau manquant."""
-    W = 512
-    arr = np.zeros((W, W, 3), np.float32) + hexa(CARREAU)
-    r = np.random.default_rng(120)
-    for i in range(8):
-        for j in range(8):
-            arr[i * 64:(i + 1) * 64, j * 64:(j + 1) * 64] += r.uniform(-7, 7)
-    arr += bruit(W, W, 60, 121)[..., None] * 4
-    img = vers_image(arr)
-    c = Calque(W, W)
-    for k in range(8):
-        p = k * 64
-        c.rect(p - 2.5, 0, p + 2.5, W, CARREAU_JOINT + (255,))
-        c.rect(0, p - 2.5, W, p + 2.5, CARREAU_JOINT + (255,))
-    # carreau manquant : on voit la dalle sombre et quelques éclats
-    c.rect(322, 194, 382, 254, (46, 52, 50, 255))
-    for (x, y, rr) in [(334, 208, 6), (366, 238, 5), (352, 220, 4)]:
-        c.disque(x, y, rr, CARREAU_JOINT + (255,))
-    for (pts, ep) in [([(70, 70), (96, 110), (90, 150), (124, 180)], 3), ([(382, 254), (400, 300), (440, 318)], 3),
-                      ([(200, 380), (236, 410), (250, 460)], 2.5)]:
-        c.ligne(pts, (60, 72, 68, 255), ep)
+def dechirure(c, pts, ep=5):
+    """Cassure dans la tôle : fente sombre bordée d'une lèvre claire (le métal plié)."""
+    c.ligne(pts, ACIER_CLAIR + (255,), ep + 5)
+    c.ligne(pts, (26, 30, 34, 255), ep)
+
+
+def sol_casse():
+    """D : les mêmes tôles lisses que le sol E, mais cassées : fentes, rustine boulonnée,
+    et un trou où l'on voit un tuyau passer sous le sol."""
+    img = sol_base3(150, avec_stries=False)
+    c = Calque(512, 512, (False, False))
+    # trou dans la plaque du haut à droite : bords déchiquetés, vide sombre, tuyau dessous
+    trou = [(318, 118), (350, 96), (388, 110), (420, 98), (446, 132), (430, 170), (448, 204), (408, 226),
+            (372, 212), (338, 228), (310, 196), (326, 160)]
+    lev = [(x + (x - 380) * 0.12, y + (y - 162) * 0.12) for x, y in trou]
+    c.poly(lev, ACIER_CLAIR + (255,))
+    c.poly(trou, (22, 26, 30, 255))
+    masque = Image.new("L", c.img.size, 0)
+    ImageDraw.Draw(masque).polygon([(x * SS, y * SS) for x, y in trou], fill=255)
+    t = Calque(512, 512, (False, False))
+    t.rect(300, 140, 460, 176, CUIVRE_FONCE + (255,))
+    t.rect(300, 144, 460, 172, (130, 76, 42, 255))
+    t.rect(300, 152, 460, 160, (150, 92, 54, 255))
+    im = t.img.copy()
+    im.putalpha(Image.composite(im.getchannel("A"), Image.new("L", masque.size, 0), masque))
+    c.img.alpha_composite(im)
+    # fentes qui partent du trou et d'un coin
+    dechirure(c, [(318, 196), (290, 232), (296, 262), (262, 300), (240, 352)], 5)
+    dechirure(c, [(420, 226), (440, 270), (470, 290)], 4)
+    dechirure(c, [(60, 380), (96, 400), (110, 440), (150, 458)], 4)
+    dechirure(c, [(150, 60), (170, 96), (160, 128)], 3)
+    # rustine : une petite plaque boulonnée de travers sur une ancienne cassure
+    rust = [(60, 318), (196, 304), (208, 430), (72, 446)]
+    c.poly([(x + dx, y + dy) for (x, y), (dx, dy) in zip(rust, [(-4, -4), (4, -4), (4, 4), (-4, 4)])], JOINT + (255,))
+    c.poly(rust, ACIER_FONCE + (255,))
+    for (x, y) in [(76, 330), (184, 318), (194, 418), (86, 432)]:
+        rivet(c, x, y, 5)
+    dechirure(c, [(40, 470), (66, 446)], 3)
+    # rivet arraché
+    c.disque(244, 268, 7, (26, 30, 34, 255))
     img.alpha_composite(c.rendu())
     return img.convert("RGB")
 
@@ -592,9 +610,9 @@ def mur_controle():
     """C : panneau de contrôle (écran, voyants, leviers), alimenté par deux câbles."""
     W, H = 512, 768
     img, c = mur_base3(210)
-    x0, y0, x1, y1 = 60, 214, 452, 576
+    x0, y0, x1, y1 = 104, 214, 408, 576
     # câbles qui descendent du tuyau du haut
-    for (xa, xb, ph) in [(150, 130, 0.0), (370, 390, 1.5)]:
+    for (xa, xb, ph) in [(170, 150, 0.0), (350, 370, 1.5)]:
         pts = [(xa + (xb - xa) * t + 10 * math.sin(t * 6 + ph), TUYAU_HAUT + (y0 + 4 - TUYAU_HAUT) * t) for t in np.linspace(0, 1, 10)]
         c.ligne(pts, NOIR + (255,), 9)
     c.arrondi(x0 - 6, y0 - 6, x1 + 6, y1 + 6, 16, JOINT + (255,))
@@ -603,16 +621,16 @@ def mur_controle():
     for (x, y) in [(x0 + 14, y0 + 14), (x1 - 14, y0 + 14), (x0 + 14, y1 - 14), (x1 - 14, y1 - 14)]:
         rivet(c, x, y, 4)
     # écran
-    c.arrondi(90, 244, 290, 384, 8, JOINT + (255,))
-    c.arrondi(96, 250, 284, 378, 6, (22, 44, 30, 255))
+    c.arrondi(126, 244, 276, 384, 8, JOINT + (255,))
+    c.arrondi(132, 250, 270, 378, 6, (22, 44, 30, 255))
     for k in range(1, 6):
-        c.rect(96, 250 + k * 21, 284, 251 + k * 21, (40, 80, 50, 255))
-        c.rect(96 + k * 31, 250, 97 + k * 31, 378, (40, 80, 50, 255))
-    c.ligne([(100 + t * 180, 314 - 34 * math.sin(t * 14) * math.exp(-t * 1.2)) for t in np.linspace(0, 1, 60)], LUEUR + (255,), 4)
+        c.rect(132, 250 + k * 21, 270, 251 + k * 21, (40, 80, 50, 255))
+        c.rect(132 + k * 23, 250, 133 + k * 23, 378, (40, 80, 50, 255))
+    c.ligne([(136 + t * 130, 314 - 34 * math.sin(t * 14) * math.exp(-t * 1.2)) for t in np.linspace(0, 1, 60)], LUEUR + (255,), 4)
     # voyants
     for i, coul in enumerate([LUEUR, (226, 70, 60), JAUNE]):
         for k in range(3):
-            x, y = 330 + k * 36, 262 + i * 40
+            x, y = 308 + k * 34, 266 + i * 40
             c.disque(x, y, 13, JOINT + (255,))
             allume = (i + k) % 2 == 0
             c.disque(x, y, 10, (coul if allume else tuple(int(v * 0.45) for v in coul)) + (255,))
@@ -620,7 +638,7 @@ def mur_controle():
                 c.disque(x - 3, y - 3, 3.5, (255, 255, 255, 200))
     # leviers
     for k, pos in enumerate([0.2, 0.75, 0.45]):
-        x = 130 + k * 80
+        x = 160 + k * 56
         c.arrondi(x - 9, 420, x + 9, 540, 8, NOIR + (255,))
         yb = 430 + pos * 100
         c.ligne([(x, 480), (x, yb)], ACIER_CLAIR + (255,), 8)
@@ -628,9 +646,9 @@ def mur_controle():
         c.disque(x, yb, 12, (204, 58, 52, 255))
     # boutons
     for k in range(3):
-        c.disque(370 + k * 0, 440 + k * 40, 14, JOINT + (255,))
-        c.disque(370, 440 + k * 40, 11, [CUIVRE, ACIER_CLAIR, CUIVRE][k] + (255,))
-        c.rect(392, 434 + k * 40, 424, 446 + k * 40, (40, 46, 50, 255))
+        c.disque(326, 440 + k * 40, 14, JOINT + (255,))
+        c.disque(326, 440 + k * 40, 11, [CUIVRE, ACIER_CLAIR, CUIVRE][k] + (255,))
+        c.rect(348, 434 + k * 40, 380, 446 + k * 40, (40, 46, 50, 255))
     tuyaux_communs(c)
     img.alpha_composite(c.rendu())
     return img.convert("RGB")
@@ -660,8 +678,8 @@ def engrenage(c, x, y, r, dents, teinte, rot=0.0):
 def mur_engrenages():
     """D : une grande roue dentée d'acier et une plus petite en cuivre, qui s'engrènent."""
     img, c = mur_base3(220)
-    engrenage(c, 310, 400, 168, 18, (ACIER_CLAIR, (86, 94, 100), JOINT), 0.1)
-    engrenage(c, 112, 278, 92, 11, (CUIVRE_CLAIR, CUIVRE, CUIVRE_FONCE), 0.2)
+    engrenage(c, 296, 404, 118, 15, (ACIER_CLAIR, (86, 94, 100), JOINT), 0.1)
+    engrenage(c, 162, 312, 64, 9, (CUIVRE_CLAIR, CUIVRE, CUIVRE_FONCE), 0.2)
     tuyaux_communs(c)
     img.alpha_composite(c.rendu())
     return img.convert("RGB")
@@ -693,34 +711,20 @@ def fiole(c, x, bas, kind, liquide, h=1.0):
 
 
 def mur_fioles():
-    """E : mur de labo carrelé avec deux étagères de fioles lumineuses."""
+    """E : deux étagères de fioles lumineuses sur le mur de tôles commun."""
     W, H = 512, 768
-    img, c = mur_base3(230, plaques_visibles=False)
-    # carrelage entre la grille du haut et le socle
-    arr = np.array(img.convert("RGB")).astype(np.float32)
-    r = np.random.default_rng(231)
-    for i in range(1, 11):
-        for j in range(8):
-            y0, y1 = 66 + (i - 1) * 64, min(700, 66 + i * 64)
-            arr[y0:y1, j * 64:(j + 1) * 64] = hexa(CARREAU) + r.uniform(-7, 7)
-    arr = assombrir_bas(arr, 560, 0.12)
-    img = vers_image(arr)
-    g = Calque(W, H, (True, False))
-    for k in range(8):
-        g.rect(k * 64 - 2.5, 66, k * 64 + 2.5, 700, CARREAU_JOINT + (255,))
-    for i in range(11):
-        g.rect(0, 66 + i * 64 - 2.5, W, 66 + i * 64 + 2.5, CARREAU_JOINT + (255,))
-    img.alpha_composite(g.rendu())
+    # même fond de tôles rivetées que les autres murs, derrière les étagères
+    img, c = mur_base3(230)
     # étagères et fioles
-    for (y, objets) in [(372, [("ronde", 96, LUEUR, 0.9), ("tube", 170, CYAN, 1.0), ("tube", 210, AMBRE, 0.8),
-                              ("erlen", 300, LUEUR, 1.0), ("ronde", 410, AMBRE, 0.75)]),
-                        (580, [("erlen", 100, CYAN, 0.9), ("ronde", 210, LUEUR, 1.0), ("tube", 300, LUEUR, 0.9),
-                               ("tube", 340, CYAN, 1.1), ("ronde", 420, CYAN, 0.7)])]:
+    for (y, objets) in [(372, [("ronde", 140, LUEUR, 0.8), ("tube", 198, CYAN, 1.0), ("tube", 234, AMBRE, 0.8),
+                              ("erlen", 300, LUEUR, 1.0), ("ronde", 376, AMBRE, 0.7)]),
+                        (580, [("erlen", 152, CYAN, 0.9), ("ronde", 238, LUEUR, 0.95), ("tube", 300, LUEUR, 0.9),
+                               ("tube", 336, CYAN, 1.1), ("ronde", 380, CYAN, 0.7)])]:
         for (kind, x, coul, hh) in objets:
             fiole(c, x, y, kind, coul, hh)
-        c.rect(30, y, 482, y + 14, JOINT + (255,))
-        c.rect(32, y + 2, 480, y + 11, CUIVRE_FONCE + (255,))
-        for x in (60, 452):
+        c.rect(100, y, 412, y + 14, JOINT + (255,))
+        c.rect(102, y + 2, 410, y + 11, CUIVRE_FONCE + (255,))
+        for x in (122, 390):
             c.poly([(x - 6, y + 14), (x + 6, y + 14), (x + 6, y + 50), (x - 6, y + 26)], ACIER_FONCE + (255,))
     tuyaux_communs(c)
     img.alpha_composite(c.rendu())
@@ -750,7 +754,7 @@ def mur_rideau():
 
 
 VARIANTES = {
-    "E3_Sol_C": sol_lianes, "E3_Sol_D": sol_carrelage, "E3_Sol_E": sol_flaque, "E3_Sol_F": sol_trappe,
+    "E3_Sol_C": sol_lianes, "E3_Sol_D": sol_casse, "E3_Sol_E": sol_flaque, "E3_Sol_F": sol_trappe,
     "E3_Mur_C": mur_controle, "E3_Mur_D": mur_engrenages, "E3_Mur_E": mur_fioles, "E3_Mur_F": mur_rideau,
 }
 

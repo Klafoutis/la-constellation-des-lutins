@@ -5,8 +5,8 @@ from PIL import Image, ImageDraw
 
 SRC, OUT = sys.argv[1], sys.argv[2]
 E = sys.argv[3] if len(sys.argv) > 3 else "E4"
-CIEL = {"E4": ((185, 200, 255), (246, 239, 255)), "E3": ((34, 40, 46), (70, 82, 86))}[E]
-DESSUS, DESSUS2 = {"E4": ((168, 150, 222, 255), (196, 182, 234, 255)), "E3": ((78, 86, 92, 255), (112, 122, 128, 255))}[E]
+CIEL = {"E4": ((185, 200, 255), (246, 239, 255)), "E3": ((34, 40, 46), (70, 82, 86)), "E2": ((46, 32, 26), (92, 66, 48))}[E]
+DESSUS, DESSUS2 = {"E4": ((168, 150, 222, 255), (196, 182, 234, 255)), "E3": ((78, 86, 92, 255), (112, 122, 128, 255)), "E2": ((90, 58, 34, 255), (122, 82, 50, 255))}[E]
 tex = {n: Image.open(f"{SRC}/{E}_{n}.png").convert("RGBA") for n in
        ["Sol_A", "Sol_B", "Mur_A", "Mur_B", "MurBas_A", "Pilier", "Marche", "Bord", "Barriere"]}
 VARIANTES = len(sys.argv) > 4 and sys.argv[4] == "variantes"
@@ -80,10 +80,17 @@ for i in range(N):
             if E == "E4":
                 special = {(2, 2): "Sol_C", (1, 4): "Sol_E", (4, 1): "Sol_E"}
                 remplissage = ["Sol_A", "Sol_A", "Sol_B", "Sol_D", "Sol_D"]
+            elif E == "E2":
+                # E2 : tapis au centre ; un coin de galerie (terre battue et rails) relié au plancher par un plancher cassé
+                special = {(2, 2): "Sol_C", (2, 4): "Sol_D", (4, 3): "Sol_B"}
+                for jj in range(3, 6):
+                    special[(0, jj)] = "Sol_F"
+                    special[(1, jj)] = "Sol_E"
+                remplissage = ["Sol_A", "Sol_A", "Sol_B"]
             else:
                 # E3 : la flaque et la trappe sont des pièces uniques, les lianes vont par plaques ;
-                # le carrelage (D) sert à paver toute une salle de labo, pas une case isolée
-                special = {(2, 2): "Sol_F", (4, 4): "Sol_E", (0, 3): "Sol_C", (0, 4): "Sol_C", (1, 4): "Sol_C", (1, 5): "Sol_C"}
+                # les tôles cassées (D) : une case, hors du centre
+                special = {(2, 2): "Sol_F", (4, 4): "Sol_E", (1, 1): "Sol_D", (0, 3): "Sol_C", (0, 4): "Sol_C", (1, 4): "Sol_C", (1, 5): "Sol_C"}
                 remplissage = ["Sol_A", "Sol_A", "Sol_A", "Sol_B"]
             nom = special.get((i, j)) or rng.choice(remplissage)
             t = tex[nom]
@@ -103,9 +110,11 @@ plat(DESSUS, [(-0.3, 0, 1), (0, 0, 1), (0, 12, 1), (-0.3, 12, 1)])
 # piliers entre les murs du fond
 for i in range(0, N + 1, 2):
     x = 2 * i - 0.25
-    face(tex[PIL_B if i % 4 == 2 else "Pilier"], (x, 0.25, 3.1), (0.5, 0, 0), (0, 0, -3.1), 1.0)
-    face(tex[PIL_B if i % 4 == 2 else "Pilier"], (x + 0.5, 0.25, 3.1), (0, -0.5, 0), (0, 0, -3.1), 0.86)
-    plat(DESSUS2, [(x, -0.25, 3.1), (x + 0.5, -0.25, 3.1), (x + 0.5, 0.25, 3.1), (x, 0.25, 3.1)])
+    # pilier de 0,5 × 0,5 engagé dans le mur : il ne dépasse que de 0,125 devant (côté caché par le mur non dessiné)
+    nom_p = PIL_B if i % 4 == 2 else "Pilier"
+    face(tex[nom_p], (x, 0.125, 3.1), (0.5, 0, 0), (0, 0, -3.1), 1.0)
+    face(tex[nom_p].crop((0, 0, 32, 768)), (x + 0.5, 0.125, 3.1), (0, -0.125, 0), (0, 0, -3.1), 0.86)
+    plat(DESSUS2, [(x, -0.375, 3.1), (x + 0.5, -0.375, 3.1), (x + 0.5, 0.125, 3.1), (x, 0.125, 3.1)])
 
 # estrade au fond à droite : 2 × 4 unités, hauteur 1, quatre marches devant
 px0, px1, py0, py1 = 8, 12, 0, 2
