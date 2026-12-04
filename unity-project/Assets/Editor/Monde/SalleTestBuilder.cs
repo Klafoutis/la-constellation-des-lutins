@@ -18,12 +18,14 @@ public static class SalleTestBuilder
 
     // Étage en cours de construction : ses pièces prennent le kit de décors de la créa s'il existe (KitDecors).
     static int etageEnCours;
-    static int compteurMurs, compteurMursBas, compteurPieces; // rangs des pièces, pour alterner les variantes du kit
+    static int compteurMurs, compteurMursBas, compteurPieces;
+    static readonly System.Collections.Generic.HashSet<Vector3Int> piliersPoses = new System.Collections.Generic.HashSet<Vector3Int>(); // pas deux piliers au même endroit (coins) // rangs des pièces, pour alterner les variantes du kit
 
     [MenuItem("Monde/Construire la scène Test_Salle")]
     public static void BuildAll()
     {
         compteurMurs = compteurMursBas = compteurPieces = 0;
+        piliersPoses.Clear();
         Dossiers();
         var projectile = PrefabProjectile();
         var corps = PrefabCorpsACorps();
@@ -694,11 +696,34 @@ public static class SalleTestBuilder
             var seg = Primitive(PrimitiveType.Cube, "Segment", mur.transform.parent, centreBas + axe * (-longueur * 0.5f + pas * (k + 0.5f)) + Vector3.up * hauteur * 0.5f, tailleSeg);
             Kit(seg, segments[k]);
         }
+
+        // Murs hauts : un pilier aux deux bouts et tous les deux segments, comme sur la maquette de la créa,
+        // un peu plus épais que le mur et coiffé d'un chapiteau de la couleur du chaperon. Sans collision.
+        if (haut)
+            for (int k = 0; k <= segments.Count; k++)
+                if (k % 2 == 0 || k == segments.Count) // tous les deux segments, et toujours aux deux bouts
+                    PoserPilier(mur.transform.parent, centreBas + axe * (-longueur * 0.5f + pas * k), hauteur);
         var couleur = KitDecors.CouleurChaperon(etageEnCours);
         if (couleur == null) return;
         var tailleChaperon = alongZ ? new Vector3(Epaisseur + 0.04f, 0.06f, longueur) : new Vector3(longueur, 0.06f, Epaisseur + 0.04f);
         var chaperon = Primitive(PrimitiveType.Cube, "Chaperon", parent, centreBas + Vector3.up * (hauteur + 0.03f), tailleChaperon);
         Teinte(chaperon, couleur.Value);
+    }
+
+    static void PoserPilier(Transform parent, Vector3 piedLocal, float hauteur)
+    {
+        var monde = parent.TransformPoint(piedLocal);
+        var cle = new Vector3Int(Mathf.RoundToInt(monde.x * 20f), Mathf.RoundToInt(monde.y * 20f), Mathf.RoundToInt(monde.z * 20f));
+        if (!piliersPoses.Add(cle)) return;
+        var materiau = KitDecors.Pilier(etageEnCours, hauteur, compteurPieces++);
+        if (materiau == null) return;
+        const float cote = 0.5f;
+        var pilier = Primitive(PrimitiveType.Cube, "Pilier", parent, piedLocal + Vector3.up * hauteur * 0.5f, new Vector3(cote, hauteur, cote));
+        Kit(pilier, materiau);
+        var couleur = KitDecors.CouleurChaperon(etageEnCours);
+        if (couleur == null) return;
+        var chapiteau = Primitive(PrimitiveType.Cube, "Chapiteau", parent, piedLocal + Vector3.up * (hauteur + 0.06f), new Vector3(cote + 0.1f, 0.12f, cote + 0.1f));
+        Teinte(chapiteau, couleur.Value);
     }
 
     // Mur bas centré sur « centre » (le long de Z si alongZ, sinon le long de X), avec un passage
