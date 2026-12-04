@@ -16,9 +16,14 @@ public static class SalleTestBuilder
     const float Epaisseur = 0.3f;
     const float Passage = 1.6f;    // largeur des portes
 
+    // Étage en cours de construction : ses pièces prennent le kit de décors de la créa s'il existe (KitDecors).
+    static int etageEnCours;
+    static int compteurMurs;
+
     [MenuItem("Monde/Construire la scène Test_Salle")]
     public static void BuildAll()
     {
+        compteurMurs = 0;
         Dossiers();
         var projectile = PrefabProjectile();
         var corps = PrefabCorpsACorps();
@@ -357,6 +362,7 @@ public static class SalleTestBuilder
         // Escaliers : étage 1 → 2 → 3 → 4. En haut de l'escalier de l'étage 4 (dernier) : RunWon.
         for (int e = 0; e < plans.Length; e++)
         {
+            etageEnCours = e + 1;
             var sortie = Escalier(sallesBoss[e], e + 1 < plans.Length ? etages[e + 1] : null);
             EtoileAuMur(sallesBoss[e], sortie);
         }
@@ -394,6 +400,7 @@ public static class SalleTestBuilder
     static Etage ConstruireEtage(PlanEtage plan, Vector3 origine, GameObject corps, GameObject distance, GameObject objetPrefab,
                                  ItemData[] objets, System.Collections.Generic.List<Salle> toutesLesSalles, out Transform salleBoss)
     {
+        etageEnCours = plan.numero;
         var racine = new GameObject("Etage " + plan.numero).transform;
         racine.localPosition = origine;
         var etage = racine.gameObject.AddComponent<Etage>();
@@ -427,7 +434,7 @@ public static class SalleTestBuilder
             var t = new GameObject(plan.noms[i]).transform;
             t.SetParent(racine, false);
             t.localPosition = Position(i);
-            Sol(t, new Vector3(Taille, 0.2f, Taille));
+            Sol(t, new Vector3(Taille, 0.2f, Taille), i % 2 == 1);
             transforms[i] = t;
         }
 
@@ -551,7 +558,11 @@ public static class SalleTestBuilder
     static void MarquerPorteDuBoss(Porte porte)
     {
         var barriere = porte.transform.Find("Barriere");
-        if (barriere != null) Teinte(barriere.gameObject, new Color(0.75f, 0.2f, 0.2f));
+        if (barriere != null)
+        {
+            Teinte(barriere.gameObject, new Color(0.75f, 0.2f, 0.2f));
+            Kit(barriere.gameObject, KitDecors.Barriere(etageEnCours, new Color(1f, 0.55f, 0.55f))); // kit : barrière teintée de rouge
+        }
 
         var panneau = new GameObject("Panneau boss");
         panneau.transform.SetParent(porte.transform, false);
@@ -576,6 +587,7 @@ public static class SalleTestBuilder
     {
         var plateforme = Primitive(PrimitiveType.Cube, "Plateforme escalier", salle, new Vector3(4.5f, 0.5f, 4.5f), new Vector3(2f, 1f, 2f), true);
         Teinte(plateforme, new Color(0.6f, 0.55f, 0.45f));
+        Kit(plateforme, KitDecors.Plateforme(etageEnCours));
         // Les marches sont seulement visuelles : le lutin marche sur une rampe invisible posée dessus
         // (le CharacterController accroche sur des marches étroites ; une pente de 27° passe sans problème).
         for (int k = 0; k < 4; k++)
@@ -583,6 +595,7 @@ public static class SalleTestBuilder
             float hauteur = 0.25f * (k + 1);
             var marche = Primitive(PrimitiveType.Cube, "Marche", salle, new Vector3(1.75f + 0.5f * k, hauteur * 0.5f, 4.5f), new Vector3(0.5f, hauteur, 2f));
             Teinte(marche, new Color(0.6f, 0.55f, 0.45f));
+            Kit(marche, KitDecors.Marche(etageEnCours, hauteur));
         }
         var rampe = new GameObject("Rampe escalier (collision)").transform;
         rampe.SetParent(salle, false);
@@ -593,12 +606,14 @@ public static class SalleTestBuilder
         // Rambarde sur le côté ouvert des marches (on ne contourne pas la barrière).
         var rambarde = Primitive(PrimitiveType.Cube, "Rambarde", salle, new Vector3(2.5f, 0.6f, 3.42f), new Vector3(2.2f, 1.2f, 0.15f), true);
         Teinte(rambarde, new Color(0.5f, 0.5f, 0.56f));
+        Kit(rambarde, KitDecors.Bord(etageEnCours, 2.2f, 1.2f));
 
         var porteT = new GameObject("Barriere escalier").transform;
         porteT.SetParent(salle, false);
         porteT.localPosition = new Vector3(1.3f, 0f, 4.5f);
         var battant = Primitive(PrimitiveType.Cube, "Barriere", porteT, new Vector3(0f, 0.5f, 0f), new Vector3(0.24f, 1f, 2f), true);
         Teinte(battant, new Color(0.55f, 0.35f, 0.2f));
+        Kit(battant, KitDecors.Barriere(etageEnCours));
         var porte = porteT.gameObject.AddComponent<Porte>();
         Champ(porte, "battant", battant.transform);
         Champ(porte, "descente", 1.1f);
@@ -637,10 +652,11 @@ public static class SalleTestBuilder
 
     // ---------- Pièces du kit (provisoires) ----------
 
-    static void Sol(Transform parent, Vector3 taille)
+    static void Sol(Transform parent, Vector3 taille, bool variante = false)
     {
         var sol = Primitive(PrimitiveType.Cube, "Sol", parent, new Vector3(0f, -taille.y * 0.5f, 0f), taille, true);
         Teinte(sol, new Color(0.42f, 0.47f, 0.4f));
+        Kit(sol, KitDecors.Sol(etageEnCours, taille.x, taille.z, variante));
     }
 
     // Mur plein. le long de Z si alongZ, sinon le long de X.
@@ -649,6 +665,17 @@ public static class SalleTestBuilder
         var taille = alongZ ? new Vector3(Epaisseur, hauteur, longueur) : new Vector3(longueur, hauteur, Epaisseur);
         var mur = Primitive(PrimitiveType.Cube, hauteur > MurBas ? "Mur" : "MurBas", parent, centreBas + Vector3.up * hauteur * 0.5f, taille, true);
         Teinte(mur, hauteur > MurBas ? new Color(0.5f, 0.5f, 0.56f) : new Color(0.58f, 0.58f, 0.62f));
+
+        // Kit de la créa : texture vue de face, et un chaperon de couleur unie sur le dessus
+        // (le dessus du cube répéterait la texture, très serrée sur 0,3 d'épaisseur).
+        var kit = KitDecors.Mur(etageEnCours, longueur, hauteur > MurBas, compteurMurs++ % 2 == 1);
+        if (kit == null) return;
+        Kit(mur, kit);
+        var couleur = KitDecors.CouleurChaperon(etageEnCours);
+        if (couleur == null) return;
+        var tailleChaperon = alongZ ? new Vector3(Epaisseur + 0.04f, 0.06f, longueur) : new Vector3(longueur, 0.06f, Epaisseur + 0.04f);
+        var chaperon = Primitive(PrimitiveType.Cube, "Chaperon", parent, centreBas + Vector3.up * (hauteur + 0.03f), tailleChaperon);
+        Teinte(chaperon, couleur.Value);
     }
 
     // Mur bas centré sur « centre » (le long de Z si alongZ, sinon le long de X), avec un passage
@@ -666,6 +693,7 @@ public static class SalleTestBuilder
         var taille = alongZ ? new Vector3(Epaisseur * 0.8f, MurBas, Passage) : new Vector3(Passage, MurBas, Epaisseur * 0.8f);
         var battant = Primitive(PrimitiveType.Cube, "Barriere", porte, new Vector3(0f, MurBas * 0.5f, 0f), taille, true);
         Teinte(battant, new Color(0.55f, 0.35f, 0.2f));
+        Kit(battant, KitDecors.Barriere(etageEnCours));
         var p = porte.gameObject.AddComponent<Porte>();
         Champ(p, "battant", battant.transform);
         Champ(p, "descente", MurBas + 0.1f);
@@ -707,6 +735,12 @@ public static class SalleTestBuilder
         go.transform.localScale = scale;
         if (!collider) Object.DestroyImmediate(go.GetComponent<Collider>());
         return go;
+    }
+
+    // Matériau du kit de décors, s'il existe pour cet étage (sinon la couleur provisoire reste).
+    static void Kit(GameObject go, Material materiau)
+    {
+        if (materiau != null) go.GetComponent<Renderer>().sharedMaterial = materiau;
     }
 
     static void Teinte(GameObject go, Color couleur)
