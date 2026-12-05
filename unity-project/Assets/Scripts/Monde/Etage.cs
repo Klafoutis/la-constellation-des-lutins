@@ -17,6 +17,21 @@ public class Etage : MonoBehaviour
     public float Difficulte => difficulte;
 
     readonly List<Salle> terminees = new List<Salle>();
+    readonly List<Salle> salles = new List<Salle>();
+
+    // Salles de l'étage dans l'ordre du parcours (étage généré : les salles de combat puis le boss ;
+    // le marchand à part). Vide pour un étage construit à la main (Test_Salle).
+    public IReadOnlyList<Salle> Salles => salles;
+    public Salle SalleDuMarchand { get; private set; }
+
+    public void DefinirSalles(IEnumerable<Salle> ordre, Salle marchand)
+    {
+        salles.Clear();
+        salles.AddRange(ordre);
+        SalleDuMarchand = marchand;
+    }
+
+    public void DefinirPointDeDepart(Transform point) => pointDeDepart = point;
 
     public int Numero => numero;
     public Vector3 PointDeDepart => pointDeDepart != null ? pointDeDepart.position : transform.position;

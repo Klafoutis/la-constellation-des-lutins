@@ -103,17 +103,25 @@ public class EcranDemo : MonoBehaviour
             case Ecran.Titre:
                 l.Add("Démo complète");
                 l.Add("Tester une salle");
+                if (GenerationPartie.Precedente != 0 && GenerationPartie.Precedente != GenerationPartie.Seed && GenerateurEtage.Tous.Count > 0)
+                    l.Add($"Rejouer la seed précédente ({GenerationPartie.Precedente})");
                 break;
             case Ecran.ChoixEtage:
-                foreach (var e in etages) l.Add($"Étage {e.Numero}");
+                foreach (var e in etages) l.Add($"Étage {e.Numero}" + (e.GetComponent<GenerateurEtage>() != null ? " (généré)" : ""));
                 break;
             case Ecran.ChoixSalle:
                 l.Add("Début de l'étage");
-                foreach (var s in sallesEtage) l.Add(s.name);
+                if (generateurChoisi != null)
+                    foreach (var m in generateurChoisi.Banque.salles) l.Add(m != null ? m.NomSalle : "?");
+                else
+                    foreach (var s in sallesEtage) l.Add(s.name);
                 break;
         }
         return l;
     }
+
+    // Étage généré : « Tester une salle » propose toute la banque de l'étage (pas seulement les salles tirées).
+    GenerateurEtage generateurChoisi;
 
     void Activer(int i)
     {
@@ -121,6 +129,14 @@ public class EcranDemo : MonoBehaviour
         {
             case Ecran.Titre:
                 if (i == 0) Commencer(null);
+                else if (i == 2)
+                {
+                    // Même étage que la partie d'avant (même seed).
+                    int s = GenerationPartie.Precedente;
+                    GenerationPartie.Imposer(s);
+                    foreach (var g in GenerateurEtage.Tous.ToArray()) g.Generer(s);
+                    Commencer(null);
+                }
                 else
                 {
                     etages = FindObjectsByType<Etage>(FindObjectsSortMode.None);
@@ -132,6 +148,8 @@ public class EcranDemo : MonoBehaviour
             case Ecran.ChoixEtage:
                 if (i < 0 || i >= etages.Length) return;
                 etageChoisi = etages[i];
+                generateurChoisi = etageChoisi.GetComponent<GenerateurEtage>();
+                if (generateurChoisi != null && generateurChoisi.Banque == null) generateurChoisi = null;
                 sallesEtage.Clear();
                 etageChoisi.GetComponentsInChildren(true, sallesEtage);
                 Aller(Ecran.ChoixSalle);
@@ -142,6 +160,14 @@ public class EcranDemo : MonoBehaviour
                 {
                     AmenerLesLutins(etageChoisi.PointDeDepart);
                     Commencer($"Test : étage {etageChoisi.Numero}, début");
+                }
+                else if (generateurChoisi != null)
+                {
+                    if (i - 1 >= generateurChoisi.Banque.salles.Count) return;
+                    // La salle de la banque est posée seule, loin de l'étage ; les lutins arrivent juste derrière sa porte.
+                    var modele = generateurChoisi.Banque.salles[i - 1];
+                    AmenerLesLutins(generateurChoisi.TesterSalle(modele));
+                    Commencer($"Test : étage {etageChoisi.Numero}, {modele.NomSalle}");
                 }
                 else if (i - 1 < sallesEtage.Count)
                 {
@@ -271,15 +297,22 @@ public class EcranDemo : MonoBehaviour
     }
 
     // Liste des options, la ligne choisie en jaune. Un clic sur une ligne la valide.
+    // Longue liste (banque de 20 salles) : on n'affiche que les lignes autour du choix.
+    const int LignesVisibles = 10;
     void Menu(float k, float dy)
     {
         var lignes = Options();
         float h = 56f * k;
-        for (int i = 0; i < lignes.Count; i++)
+        int debut = lignes.Count <= LignesVisibles ? 0 : Mathf.Clamp(choix - LignesVisibles / 2, 0, lignes.Count - LignesVisibles);
+        int fin = Mathf.Min(lignes.Count, debut + LignesVisibles);
+        option.normal.textColor = new Color(1f, 1f, 1f, 0.5f);
+        if (debut > 0) GUI.Label(new Rect(0f, Screen.height * 0.5f + dy - h * 0.8f, Screen.width, h), "▲", option);
+        if (fin < lignes.Count) GUI.Label(new Rect(0f, Screen.height * 0.5f + dy + (fin - debut) * h - h * 0.2f, Screen.width, h), "▼", option);
+        for (int i = debut; i < fin; i++)
         {
             bool actif = i == choix;
             option.normal.textColor = actif ? GameSettings.CouleurInterface : new Color(1f, 1f, 1f, 0.75f);
-            var r = new Rect(0f, Screen.height * 0.5f + dy + i * h, Screen.width, h);
+            var r = new Rect(0f, Screen.height * 0.5f + dy + (i - debut) * h, Screen.width, h);
             GUI.Label(r, actif ? $"▶  {lignes[i]}  ◀" : lignes[i], option);
             var ev = Event.current;
             if (ev.type == EventType.MouseDown && r.Contains(ev.mousePosition))
@@ -299,8 +332,10 @@ public class EcranDemo : MonoBehaviour
             // Le vrai HUD (Dev C) affiche les lutins, le chrono et le boss : il ne reste ici que le mode test.
             if (modeTest != null)
                 GUI.Label(new Rect(20f * k, Screen.height - 50f * k, 800f * k, 40f * k), modeTest, petit);
+            Seed(k);
             return;
         }
+        Seed(k);
         var m = LutinsManager.Instance;
         if (m != null)
             for (int i = 0; i < m.Players.Count; i++)
@@ -319,6 +354,16 @@ public class EcranDemo : MonoBehaviour
             GUI.Label(new Rect(x, y - 36f * k, w, 34f * k), "Gardien de l'étoile", petit);
             Barre(new Rect(x, y, w, 24f * k), boss.Vie01, new Color(0.85f, 0.2f, 0.2f));
         }
+    }
+
+    // Seed de la partie (étages générés), en petit en bas à droite : pour rejouer ou signaler un étage.
+    void Seed(float k)
+    {
+        if (GenerateurEtage.Tous.Count == 0) return;
+        var avant = petit.normal.textColor;
+        petit.normal.textColor = new Color(1f, 1f, 1f, 0.55f);
+        GUI.Label(new Rect(Screen.width - 260f * k, Screen.height - 46f * k, 250f * k, 40f * k), $"Seed {GenerateurEtage.Tous[0].Seed}", petit);
+        petit.normal.textColor = avant;
     }
 
     void PanneauJoueur(PlayerStats p, Rect r, float k)
