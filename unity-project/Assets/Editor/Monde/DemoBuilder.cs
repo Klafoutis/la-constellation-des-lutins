@@ -33,6 +33,9 @@ public static class DemoBuilder
         foreach (var o in Object.FindObjectsByType<ObjetAuSol>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             Object.DestroyImmediate(o.gameObject);
 
+        // Étage 1 généré au hasard à chaque partie (GenerateurEtage + banque de salles) ; étages 2 à 4 inchangés.
+        EtageGenere(coffre.GetComponent<Coffre>());
+
         var salles = Object.FindObjectsByType<Salle>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var s in salles)
         {
@@ -64,9 +67,45 @@ public static class DemoBuilder
         Debug.Log("Monde : scène Demo_Etage1 construite.");
     }
 
+    // ---------- Étage 1 généré ----------
+
+    // Les salles fixes de l'étage 1 (Test_Salle) sont retirées : l'étage ne garde que son point de départ
+    // et reçoit un GenerateurEtage, qui construit départ, salles, couloirs, portes, marchand et boss au lancement.
+    static void EtageGenere(Coffre coffre)
+    {
+        Etage etage1 = null, etage2 = null;
+        foreach (var e in Object.FindObjectsByType<Etage>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (e.Numero == 1) etage1 = e;
+            else if (e.Numero == 2) etage2 = e;
+        }
+        if (etage1 == null) { Debug.LogError("Démo : pas d'étage 1 dans Test_Salle."); return; }
+
+        var banque = BanqueSallesEtage1Builder.Construire(false);
+
+        for (int i = etage1.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(etage1.transform.GetChild(i).gameObject);
+        var point = new GameObject("PointDepart").transform;
+        point.SetParent(etage1.transform, false);
+        point.localPosition = new Vector3(0f, 0.1f, -11.5f); // au fond du hall d'entrée (replacé par le générateur selon le cap)
+        Champ(etage1, "pointDeDepart", point);
+        var manager = Object.FindFirstObjectByType<LutinsManager>();
+        if (manager != null) Champ(manager, "spawnPoint", point);
+
+        var g = etage1.gameObject.AddComponent<GenerateurEtage>();
+        Champ(g, "banque", banque);
+        Champ(g, "etageSuivant", etage2);
+        Champ(g, "coffre", coffre);
+        // L'étage 1 avance vers +z ou +x (cap tiré par seed) : il est déplacé à x = -1000 et reste à x < 0,
+        // loin de l'étage 2 (x = 80) ; il a 1 km de place dans les deux directions du cap.
+        etage1.transform.position = new Vector3(-1000f, 0f, 0f);
+        var so = new SerializedObject(g);
+        so.FindProperty("limites").rectIntValue = new RectInt(-1000, -1000, 2000, 2000);
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
     // ---------- Prefabs ----------
 
-    static GameObject PrefabCoffre()
+    internal static GameObject PrefabCoffre()
     {
         var root = new GameObject("Coffre");
         var socle = Primitive(PrimitiveType.Cube, "Caisse", root.transform, new Vector3(0f, 0.3f, 0f), new Vector3(1f, 0.6f, 0.7f), true);
@@ -86,7 +125,7 @@ public static class DemoBuilder
         return Sauver(root, "Coffre");
     }
 
-    static GameObject PrefabBoss()
+    internal static GameObject PrefabBoss()
     {
         var root = new GameObject("Boss");
         var cc = root.AddComponent<CharacterController>();

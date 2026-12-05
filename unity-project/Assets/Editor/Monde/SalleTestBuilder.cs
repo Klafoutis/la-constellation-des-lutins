@@ -500,6 +500,24 @@ public static class SalleTestBuilder
         return etage;
     }
 
+    // ---------- Pour la banque de salles (BanqueSallesEtage1Builder) ----------
+
+    // Marchand et étalage dans une salle de 12 × 12 ou plus petite (positions à ±2,5 ; 2,5).
+    internal static void PoserMarchand(Transform salle)
+    {
+        Dossiers();
+        MarchandEtEtalage(salle, ObjetsDeTest());
+    }
+
+    // Escalier (coin +x +z) et étoile au mur du fond (+z) d'une salle du boss de 12 × 12.
+    // L'étage suivant de la sortie est donné à la génération (SortieEtage.DefinirEtageSuivant).
+    internal static void PoserEscalierEtEtoile(Transform salle, int etage)
+    {
+        etageEnCours = etage;
+        var sortie = Escalier(salle, null);
+        EtoileAuMur(salle, sortie);
+    }
+
     // ---------- Marchand ----------
 
     // Le marchand (à droite) et son étalage (à gauche), assez loin l'un de l'autre

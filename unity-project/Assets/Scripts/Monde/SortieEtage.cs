@@ -18,6 +18,9 @@ public class SortieEtage : MonoBehaviour
     bool ouverte;
     bool franchie;
 
+    // Salle du boss instanciée par GenerateurEtage : l'étage suivant est donné au moment de la génération.
+    public void DefinirEtageSuivant(Etage suivant) => etageSuivant = suivant;
+
     void Start()
     {
         if (barriere != null) barriere.Fermer();
