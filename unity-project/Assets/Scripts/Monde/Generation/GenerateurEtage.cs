@@ -571,6 +571,7 @@ public class GenerateurEtage : MonoBehaviour
             else zone = ConstruireEspaceSimple(e, e.type == ZoneEtage.Type.Couloir ? "Couloir " + (++numeroCouloir) : e.type.ToString());
             zoneDe[e] = zone;
             zones.Add(zone);
+            if (banque.habillage != null) banque.habillage.Eclairer(zone.transform, racine, e.rects);
         }
         // Voisinage et liens du brouillard : chaque ouverture (porte, passage, fausse porte) relie deux espaces ;
         // l'aperçu est fait des cases de 3 rangs de chaque côté de l'ouverture.
@@ -596,11 +597,13 @@ public class GenerateurEtage : MonoBehaviour
                     }
                 liens.Add(lien);
             }
+        HabillerSols(racine);
         foreach (var z in zones) z.RelireRendus();
         foreach (var z in zones) if (z.TypeZone == ZoneEtage.Type.Depart) z.Decouverte = true;
         var brouillard = GetComponent<BrouillardEtage>();
         if (brouillard == null) brouillard = gameObject.AddComponent<BrouillardEtage>();
-        brouillard.Preparer(racine, zones, liens, abaissables, banque.masse != null ? banque.masse : banque.murHaut, banque.noir, banque.murBas, banque.murHaut);
+        brouillard.Preparer(racine, zones, liens, abaissables, banque.masse != null ? banque.masse : banque.murHaut, banque.noir, banque.murBas, banque.murHaut, banque.habillage);
+        Eclairage();
 
         etage.DefinirSalles(sallesOrdre, salleMarchand);
         // Point de départ (lutins, escalier de l'étage précédent) : au fond du hall d'entrée, devant la grande porte.
@@ -632,6 +635,7 @@ public class GenerateurEtage : MonoBehaviour
     void Effacer()
     {
         zones.Clear();
+        murBasDe.Clear();
         Genere = false;
         var vieux = new List<GameObject>();
         foreach (Transform t in transform) if (t.name.StartsWith("Etage genere") || t.name.StartsWith("Salle test")) vieux.Add(t.gameObject);
@@ -942,25 +946,66 @@ public class GenerateurEtage : MonoBehaviour
                     j++;
                 }
                 bool bas = CoteCamera(n) || (pan != null && pan.bas);
-                var mur = PoserMur(parent, bords[i], j - i + 1, n, bas);
+                var mur = PoserMur(parent, bords[i], j - i + 1, n, bas, out var visuel);
+                System.Func<bool> estBas = bas ? (() => true) : (System.Func<bool>)(() => false);
                 if (!bas && pan != null && pan.coupe != null)
-                    abaissables.Add(new BrouillardEtage.Abaissable { mur = mur.transform, derriere = new List<Vector2Int>(pan.coupe.caches) });
+                {
+                    // Habillage : le mur haut et son double bas (caché) ; le brouillard échange les deux.
+                    GameObject visuelBas = null;
+                    if (visuel != null)
+                    {
+                        PoserMur(parent, bords[i], j - i + 1, n, true, out visuelBas, false);
+                        if (visuelBas != null) visuelBas.SetActive(false);
+                    }
+                    var ab = new BrouillardEtage.Abaissable { mur = mur != null ? mur.transform : null, visuelHaut = visuel, visuelBas = visuelBas, derriere = new List<Vector2Int>(pan.coupe.caches) };
+                    abaissables.Add(ab);
+                    estBas = () => ab.bas;
+                }
+                for (int k = i; k <= j; k++) murBasDe[(bords[k], n)] = estBas;
                 i = j + 1;
             }
         }
     }
 
     // Mur le long du bord de normale n, depuis la case « debut » sur « longueur » cases.
-    GameObject PoserMur(Transform parent, Vector2Int debut, int longueur, Vector2Int n, bool bas)
+    // Avec un habillage : le cube reste (collisions) sans être dessiné, et « visuel » est le dessin posé à côté
+    // (cube = false : seulement le dessin, pour le double bas d'un mur qui s'abaisse).
+    GameObject PoserMur(Transform parent, Vector2Int debut, int longueur, Vector2Int n, bool bas, out GameObject visuel, bool cube = true)
     {
         var t = Tangente(n);
         float h = bas ? MurBas : MurHaut;
         Vector2 centre = (Vector2)debut + new Vector2(0.5f, 0.5f) + (Vector2)t * ((longueur - 1) * 0.5f) + (Vector2)n * 0.5f;
         float l = longueur + Epaisseur; // déborde un peu pour fermer les coins
+        visuel = null;
+        if (banque.habillage != null)
+            visuel = banque.habillage.Mur(parent, bas ? "Habillage mur bas" : "Habillage mur", Monde(centre), l, h, n.x != 0, bas, new Vector3(-n.x, 0f, -n.y));
+        if (!cube) return null;
         var taille = n.x != 0 ? new Vector3(Epaisseur, h, l) : new Vector3(l, h, Epaisseur);
         var mur = Cube(bas ? "MurBas" : "Mur", parent, Monde(centre, h * 0.5f), taille, bas ? banque.murBas : banque.murHaut, true);
         Repeter(mur, l, h);
+        if (visuel != null) mur.GetComponent<Renderer>().enabled = false;
         return mur;
+    }
+
+    // Étage habillé : plus de lumière globale quand un lutin y est (EclairageEtage).
+    void Eclairage()
+    {
+        var ec = GetComponent<EclairageEtage>();
+        if (banque.habillage == null) { if (ec != null) ec.enabled = false; return; }
+        if (ec == null) ec = gameObject.AddComponent<EclairageEtage>();
+        ec.enabled = true;
+        ec.Configurer(banque.habillage);
+    }
+
+    // Sols : chaque cube « Sol » (salles, couloirs, hall) reçoit ses dalles.
+    void HabillerSols(Transform racineSols)
+    {
+        if (banque.habillage == null) return;
+        var sols = new List<Transform>();
+        foreach (var r in racineSols.GetComponentsInChildren<Renderer>(true)) if (r.name == "Sol") sols.Add(r.transform);
+        foreach (var t in sols) banque.habillage.HabillerSol(t);
+        foreach (var t in sols) banque.habillage.SemerSol(t);
+        HabillageEtage.PoserTapisSurDalles(racineSols);
     }
 
     // Répète la texture (s'il y en a une) sur la longueur, au lieu de l'étirer.
@@ -981,6 +1026,22 @@ public class GenerateurEtage : MonoBehaviour
         go.SetActive(false); // Porte.Awake après la configuration
         go.transform.SetParent(parent, false);
         bool bas = CoteCamera(p.n) || PorteBasse(p);
+        var hab = banque.habillage;
+        if (hab != null && hab.porteDouble != null)
+        {
+            // Porte double (habillage) : toujours en pleine hauteur ; linteau seulement dans un mur haut.
+            go.transform.localPosition = Monde(CentrePorte(p));
+            go.transform.localRotation = Quaternion.LookRotation(new Vector3(p.n.x, 0f, p.n.y));
+            var linteauD = bas ? null : Linteau(go.transform);
+            hab.PorteDouble(go.transform, LargeurCouloir, bas, out var g, out var d);
+            var porteD = go.AddComponent<Porte>();
+            porteD.ConfigurerDouble(g, d, MurContreBattant(p, -1), MurContreBattant(p, 1),
+                (battant, coupe) => hab.CouperA(battant, coupe ? battant.transform.position.y + MurBas : 100000f));
+            var cachesD = bas ? null : CachesAutourDe(p);
+            if (cachesD != null) abaissables.Add(new BrouillardEtage.Abaissable { porte = porteD, linteau = linteauD, derriere = new List<Vector2Int>(cachesD) });
+            go.SetActive(true);
+            return porteD;
+        }
         float h = bas ? MurBas : HautPorte;
         go.transform.localPosition = Monde(CentrePorte(p));
         go.transform.localRotation = Quaternion.LookRotation(new Vector3(p.n.x, 0f, p.n.y)); // +z local = vers l'extérieur
@@ -1012,7 +1073,29 @@ public class GenerateurEtage : MonoBehaviour
     GameObject Linteau(Transform porte)
     {
         float h = MurHaut - HautPorte;
-        return Cube("Linteau", porte, new Vector3(0f, HautPorte + h * 0.5f, 0f), new Vector3(LargeurCouloir + Epaisseur, h, Epaisseur), banque.murHaut, true);
+        var cube = Cube("Linteau", porte, new Vector3(0f, HautPorte + h * 0.5f, 0f), new Vector3(LargeurCouloir + Epaisseur, h, Epaisseur), banque.murHaut, true);
+        if (banque.habillage == null) return cube;
+        // Habillage : le cube (collisions) et son dessin dans un même objet, montré ou caché d'un bloc.
+        var linteau = new GameObject("Linteau").transform;
+        linteau.SetParent(porte, false);
+        cube.transform.SetParent(linteau, false);
+        cube.GetComponent<Renderer>().enabled = false;
+        banque.habillage.Mur(linteau, "Habillage linteau", new Vector3(0f, HautPorte, 0f), LargeurCouloir + Epaisseur, h, false, false, Vector3.back, false);
+        return linteau.gameObject;
+    }
+
+    // Murs (cases du bord, normale) et leur hauteur du moment : un battant ouvert rabattu contre un mur bas est coupé.
+    readonly Dictionary<(Vector2Int, Vector2Int), System.Func<bool>> murBasDe = new Dictionary<(Vector2Int, Vector2Int), System.Func<bool>>();
+
+    // Le mur du couloir contre lequel se rabat le battant du côté « cote » (-1 gauche, +1 droite, repère de la porte).
+    System.Func<bool> MurContreBattant(PorteGen p, int cote)
+    {
+        var droite = new Vector2(p.n.y, -p.n.x); // x local de la porte (LookRotation(n))
+        var c = CentrePorte(p) + droite * cote + (Vector2)p.n * 0.5f;
+        var cell = new Vector2Int(Mathf.FloorToInt(c.x), Mathf.FloorToInt(c.y));
+        var n = new Vector2Int(Mathf.RoundToInt(droite.x) * cote, Mathf.RoundToInt(droite.y) * cote);
+        // Les murs du couloir sont construits après la porte : on regarde au moment de l'ouverture.
+        return () => murBasDe.TryGetValue((cell, n), out var f) && f();
     }
 
     static Vector2 CentrePorte(PorteGen p) =>
@@ -1025,11 +1108,19 @@ public class GenerateurEtage : MonoBehaviour
         // Le petit décor derrière est découvert avec la salle : dans un pan de mur qui s'abaisse, la fausse porte
         // est donc basse d'emblée.
         bool bas = CoteCamera(p.n) || PorteBasse(p) || CachesAutourDe(p) != null;
-        float h = bas ? MurBas : HautPorte;
+        bool porteDouble = banque.habillage != null && banque.habillage.porteDouble != null;
+        if (porteDouble) bas = CoteCamera(p.n) || PorteBasse(p); // la porte double garde sa pleine hauteur
+        float h = bas && !porteDouble ? MurBas : HautPorte;
         go.transform.localPosition = Monde(CentrePorte(p));
         go.transform.localRotation = Quaternion.LookRotation(new Vector3(p.n.x, 0f, p.n.y));
-        BattantDePorte(go.transform, h, "Battant");
-        if (!bas) Linteau(go.transform);
+        if (porteDouble) banque.habillage.PorteDouble(go.transform, LargeurCouloir, bas, out _, out _);
+        else BattantDePorte(go.transform, h, "Battant");
+        if (!bas)
+        {
+            var lin = Linteau(go.transform);
+            var caches = porteDouble ? CachesAutourDe(p) : null;
+            if (caches != null) abaissables.Add(new BrouillardEtage.Abaissable { linteau = lin, derriere = new List<Vector2Int>(caches) });
+        }
         if (condamnee)
         {
             // Planches en croix et chaîne, côté salle (-z local).
@@ -1068,6 +1159,7 @@ public class GenerateurEtage : MonoBehaviour
         rng = new System.Random(12345);
         panDe.Clear(); // salle seule : aucun mur à abaisser
         abaissables.Clear();
+        murBasDe.Clear();
         plan.Clear();
         var forme = FormeTournee(modele, 0);
         PorteGen entreeLocale;
@@ -1089,13 +1181,16 @@ public class GenerateurEtage : MonoBehaviour
         racine.SetParent(transform, false);
         var salle = ConstruireSalle(e, "Test - " + modele.NomSalle);
         var zoneTest = salle.GetComponent<ZoneEtage>();
+        if (banque.habillage != null) banque.habillage.Eclairer(zoneTest.transform, racine, e.rects);
+        HabillerSols(racine);
         zoneTest.RelireRendus();
         zoneTest.Decouverte = true;
         // Roche autour de la salle seule (le brouillard ne suit plus que cette zone).
         var brouillard = GetComponent<BrouillardEtage>();
         if (brouillard == null) brouillard = gameObject.AddComponent<BrouillardEtage>();
         brouillard.Preparer(racine, new[] { zoneTest }, new BrouillardEtage.Lien[0], new BrouillardEtage.Abaissable[0],
-            banque.masse != null ? banque.masse : banque.murHaut, banque.noir, banque.murBas, banque.murHaut);
+            banque.masse != null ? banque.masse : banque.murHaut, banque.noir, banque.murBas, banque.murHaut, banque.habillage);
+        Eclairage();
         racine = ancienne;
 
         Vector2 dedans = CentrePorte(e.entree) - (Vector2)e.entree.n * 2.2f;
