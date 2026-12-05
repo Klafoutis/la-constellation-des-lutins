@@ -28,6 +28,33 @@ public class Porte : MonoBehaviour
     public void Ouvrir() => ouverte = true;
     public void Fermer() => ouverte = false;
 
+    // Porte construite par le code (GenerateurEtage) : à appeler avant l'activation de l'objet (Awake).
+    public void Configurer(Transform battant, float descente)
+    {
+        this.battant = battant;
+        this.descente = descente;
+    }
+
+    // Fermée tout de suite, sans animation (porte de sortie d'une salle pas encore faite).
+    public void FermerImmediatement()
+    {
+        ouverte = false;
+        ouverture = 0f;
+        if (battant != null) Appliquer();
+    }
+
+    // Change la hauteur du battant (porte générée qui s'abaisse avec son pan de mur, BrouillardEtage).
+    public void Redimensionner(float hauteur)
+    {
+        if (battant == null) return;
+        var s = battant.localScale;
+        s.y = hauteur;
+        battant.localScale = s;
+        positionFermee = new Vector3(positionFermee.x, hauteur * 0.5f, positionFermee.z);
+        descente = hauteur + 0.1f;
+        Appliquer();
+    }
+
     void Update()
     {
         float cible = ouverte ? 1f : 0f;

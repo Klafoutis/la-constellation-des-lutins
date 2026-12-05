@@ -34,6 +34,7 @@ public class Salle : MonoBehaviour
     [Tooltip("Chance que le coffre apparaisse quand la salle est terminée (0,3 = 30 %)")]
     [SerializeField, Range(0f, 1f)] float chanceCoffre = 0.3f;
 
+    Bounds[] zonesEnPlus; // salle en L (GenerateurEtage) : deuxième rectangle
     readonly List<Ennemi> ennemis = new List<Ennemi>();
     int ennemisVivants;
     Etage etage;
@@ -77,7 +78,30 @@ public class Salle : MonoBehaviour
     public bool Contient(Vector3 positionMonde)
     {
         var local = transform.InverseTransformPoint(positionMonde);
+        if (zonesEnPlus != null)
+            foreach (var z in zonesEnPlus) if (z.Contains(local)) return true;
         return new Bounds(zoneCentre, zoneTaille).Contains(local);
+    }
+
+    // Salle instanciée par GenerateurEtage, appelé juste après l'instanciation : zones (coordonnées locales,
+    // la première remplace la zone par défaut, les autres pour une salle en L), portes construites par le
+    // générateur et coffre de fin.
+    public void Configurer(Bounds[] zones, Porte[] portes, Coffre coffre, Vector3 positionCoffre)
+    {
+        if (zones != null && zones.Length > 0)
+        {
+            zoneCentre = zones[0].center;
+            zoneTaille = zones[0].size;
+            zonesEnPlus = null;
+            if (zones.Length > 1)
+            {
+                zonesEnPlus = new Bounds[zones.Length - 1];
+                System.Array.Copy(zones, 1, zonesEnPlus, 0, zonesEnPlus.Length);
+            }
+        }
+        this.portes = portes ?? new Porte[0];
+        if (coffre != null) coffreEnFin = coffre;
+        this.positionCoffre = positionCoffre;
     }
 
     void Demarrer(PlayerStats premier)
@@ -145,5 +169,6 @@ public class Salle : MonoBehaviour
         Gizmos.matrix = transform.localToWorldMatrix;
         Gizmos.color = EtatSalle == Etat.EnCombat ? Color.red : EtatSalle == Etat.Terminee ? Color.green : new Color(0.3f, 0.8f, 1f);
         Gizmos.DrawWireCube(zoneCentre, zoneTaille);
+        if (zonesEnPlus != null) foreach (var z in zonesEnPlus) Gizmos.DrawWireCube(z.center, z.size);
     }
 }
