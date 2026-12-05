@@ -24,6 +24,9 @@ public class BanqueSalles : ScriptableObject
     [Tooltip("Part des fausses portes visiblement condamnées (planches, chaîne) ; les autres ressemblent aux vraies")]
     [Range(0f, 1f)] public float chanceCondamnee = 0.5f;
 
+    [Header("Habillage (modèles 3D des sols et murs ; vide = cubes provisoires)")]
+    public HabillageEtage habillage;
+
     [Header("Matériaux (provisoires) des murs, sols de couloir et portes")]
     public Material sol;
     public Material murHaut;

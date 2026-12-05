@@ -30,6 +30,8 @@ public class BrouillardEtage : MonoBehaviour
         public Transform mur;
         public Porte porte;
         public GameObject linteau;
+        // Habillage (HabillageEtage) : dessin du mur haut et son double bas, échangés au lieu d'étirer le cube.
+        public GameObject visuelHaut, visuelBas;
         public List<Vector2Int> derriere = new List<Vector2Int>();
         internal bool bas;
     }
@@ -49,14 +51,24 @@ public class BrouillardEtage : MonoBehaviour
     ZoneEtage[] derniereZone = new ZoneEtage[4];
     bool aRefaire;
 
+    // Étage habillé : seules les salles hostiles (combat, boss) ont du brouillard. Elles se voient dès qu'une zone
+    // voisine est découverte, mais restent dans le noir (lumières éteintes) sous une brume sombre jusqu'à ce
+    // qu'un lutin y entre. Les couloirs, le hall et le marchand sont découverts dès qu'une voisine l'est.
+    HabillageEtage habillage;
+    readonly Dictionary<ZoneEtage, BrumeSalle> brumes = new Dictionary<ZoneEtage, BrumeSalle>();
+    bool Habille => habillage != null && habillage.materiauBrume != null;
+    static bool Hostile(ZoneEtage z) => z.TypeZone == ZoneEtage.Type.Salle || z.TypeZone == ZoneEtage.Type.Boss;
+
     public IReadOnlyList<ZoneEtage> Zones => zones;
 
     // Appelé par le générateur une fois l'étage construit. parent : objet racine de l'étage généré
     // (la masse et les aperçus y sont rangés, et disparaissent avec lui).
     public void Preparer(Transform parent, IEnumerable<ZoneEtage> lesZones, IEnumerable<Lien> lesLiens, IEnumerable<Abaissable> lesAbaissables,
-                         Material masse, Material noir, Material murBas, Material murHaut)
+                         Material masse, Material noir, Material murBas, Material murHaut, HabillageEtage habillage = null)
     {
         this.parent = parent;
+        this.habillage = habillage;
+        brumes.Clear();
         this.masse = masse;
         this.noir = noir;
         this.murBas = murBas;
@@ -76,6 +88,8 @@ public class BrouillardEtage : MonoBehaviour
             var l = new List<Light>();
             foreach (var x in z.GetComponentsInChildren<Light>(true)) if (x.enabled) l.Add(x);
             lumieres[z] = l;
+            if (Habille && Hostile(z) && !z.Decouverte)
+                brumes[z] = BrumeSalle.Creer(z.transform, parent, z.Rectangles, habillage.materiauBrume, habillage.couleurBrume);
             Montrer(z, z.Decouverte);
         }
         foreach (var lien in liens)
@@ -119,9 +133,25 @@ public class BrouillardEtage : MonoBehaviour
         if (aRefaire) Rafraichir();
     }
 
+    // Vrai si un lutin est dans une zone de cet étage (EclairageEtage).
+    public bool LutinPresent
+    {
+        get
+        {
+            if (derniereZone == null) return false;
+            foreach (var z in derniereZone) if (z != null) return true;
+            return false;
+        }
+    }
+
     public void Decouvrir(ZoneEtage z, bool rafraichir)
     {
         z.Decouverte = true;
+        if (brumes.TryGetValue(z, out var brume)) { if (brume != null) brume.Dissiper(); brumes.Remove(z); }
+        // Étage habillé : les espaces sans combat voisins se découvrent tout de suite (de proche en proche).
+        if (Habille)
+            foreach (var v in z.Voisines)
+                if (!v.Decouverte && !Hostile(v) && v.TypeZone != ZoneEtage.Type.FaussePorte) Decouvrir(v, false);
         // Le petit décor d'une fausse porte se voit avec sa salle.
         foreach (var v in z.Voisines)
             if (v.TypeZone == ZoneEtage.Type.FaussePorte) v.Decouverte = true;
@@ -133,20 +163,40 @@ public class BrouillardEtage : MonoBehaviour
     {
         aRefaire = false;
         foreach (var z in zones)
-            if (z.Decouverte != visibles.Contains(z)) Montrer(z, z.Decouverte);
+        {
+            if (Habille && Hostile(z) && !z.Decouverte)
+            {
+                // Salle hostile au bord du découvert : dessinée, mais dans le noir et sous la brume.
+                bool auBord = false;
+                foreach (var v in z.Voisines) if (v.Decouverte) { auBord = true; break; }
+                Montrer(z, auBord, false);
+                continue;
+            }
+            if (z.Decouverte != visibles.Contains(z) || Habille) Montrer(z, z.Decouverte);
+        }
         foreach (var l in liens)
         {
+            if (Habille)
+            {
+                // Plus besoin des taches d'aperçu : la salle voisine se voit (sombre) à travers les portes.
+                if (l.objetDansA != null) l.objetDansA.SetActive(false);
+                if (l.objetDansB != null) l.objetDansB.SetActive(false);
+                continue;
+            }
             if (l.objetDansB != null) l.objetDansB.SetActive(l.a.Decouverte && !l.b.Decouverte);
             if (l.objetDansA != null) l.objetDansA.SetActive(l.b.Decouverte && !l.a.Decouverte);
         }
         MettreAJourMurs();
     }
 
-    void Montrer(ZoneEtage z, bool oui)
+    void Montrer(ZoneEtage z, bool oui) => Montrer(z, oui, oui);
+
+    void Montrer(ZoneEtage z, bool rendus, bool allumee)
     {
-        if (oui) visibles.Add(z); else visibles.Remove(z);
-        if (rendusActifs.TryGetValue(z, out var r)) foreach (var x in r) if (x != null) x.enabled = oui;
-        if (lumieres.TryGetValue(z, out var l)) foreach (var x in l) if (x != null) x.enabled = oui;
+        if (rendus) visibles.Add(z); else visibles.Remove(z);
+        if (rendusActifs.TryGetValue(z, out var r)) foreach (var x in r) if (x != null) x.enabled = rendus;
+        if (lumieres.TryGetValue(z, out var l)) foreach (var x in l) if (x != null) x.enabled = allumee;
+        if (brumes.TryGetValue(z, out var b) && b != null && b.gameObject.activeSelf != rendus) b.gameObject.SetActive(rendus);
     }
 
     // ---------- Aperçu ----------
@@ -243,6 +293,8 @@ public class BrouillardEtage : MonoBehaviour
             var r = a.mur.GetComponent<Renderer>();
             if (r != null) r.sharedMaterial = bas ? murBas : murHaut;
         }
+        if (a.visuelHaut != null) a.visuelHaut.SetActive(!bas);
+        if (a.visuelBas != null) a.visuelBas.SetActive(bas);
         if (a.porte != null) a.porte.Redimensionner(bas ? GenerateurEtage.MurBas : GenerateurEtage.HautPorte);
         if (a.linteau != null) a.linteau.SetActive(!bas);
     }
