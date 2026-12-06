@@ -38,8 +38,8 @@ public class LutinAttack : MonoBehaviour
     // L'esquive est permise hors attaque, ou pendant la récupération d'un coup.
     public bool CanDodge => phase == Phase.Aucune || phase == Phase.Recuperation;
     public int Combo => combo;
-    // Ennemi visé automatiquement (le plus proche), ou null.
-    public Ennemi Target { get; private set; }
+    // Cible visée automatiquement (ennemi ou brasero invocateur le plus proche), ou null.
+    public ICible Target { get; private set; }
 
     // Pour l'animation et les sons : un coup d'épée part / le lutin interagit avec un objet.
     public event System.Action<LutinAttack> Attacked;
@@ -104,26 +104,34 @@ public class LutinAttack : MonoBehaviour
     void UpdateTarget()
     {
         float maxDist = stats.Settings.autoTargetRange + RangeBonus;
-        Ennemi best = null;
+        ICible best = null;
         float bestDist = float.MaxValue, currentDist = float.MaxValue;
+        if (!Cibles.Valide(Target)) Target = null;
         foreach (var e in Ennemi.Tous)
         {
             if (e == null || e.EstMort || !e.EstReveille) continue; // pas de cible à travers les murs d'une salle voisine
-            Vector3 d = e.transform.position - transform.position;
-            d.y = 0f;
-            float dist = d.magnitude - e.Rayon;
-            if (dist > maxDist) continue;
-            if (e == Target) currentDist = dist;
-            if (dist < bestDist) { bestDist = dist; best = e; }
+            Comparer(e, maxDist, ref best, ref bestDist, ref currentDist);
         }
+        foreach (var c in Cibles.Autres)
+            if (Cibles.Valide(c)) Comparer(c, maxDist, ref best, ref bestDist, ref currentDist);
         if (Target != null && currentDist < float.MaxValue && best != Target && bestDist > currentDist - 1f) return;
         Target = best;
+    }
+
+    void Comparer(ICible c, float maxDist, ref ICible best, ref float bestDist, ref float currentDist)
+    {
+        Vector3 d = c.transform.position - transform.position;
+        d.y = 0f;
+        float dist = d.magnitude - c.Rayon;
+        if (dist > maxDist) return;
+        if (c == Target) currentDist = dist;
+        if (dist < bestDist) { bestDist = dist; best = c; }
     }
 
     // Direction vers la cible (à plat), ou zéro.
     public Vector3 DirectionToTarget()
     {
-        if (Target == null) return Vector3.zero;
+        if (!Cibles.Valide(Target)) return Vector3.zero;
         Vector3 d = Target.transform.position - transform.position;
         d.y = 0f;
         return d.sqrMagnitude > 0.01f ? d.normalized : Vector3.zero;
@@ -131,7 +139,7 @@ public class LutinAttack : MonoBehaviour
 
     void LateUpdate()
     {
-        bool show = Target != null && !Target.EstMort && !stats.IsDead;
+        bool show = Cibles.Valide(Target) && !stats.IsDead;
         if (marker == null)
         {
             if (!show) return;
@@ -232,7 +240,7 @@ public class LutinAttack : MonoBehaviour
         {
             if (phase != Phase.Coup) return Vector3.zero;
             float lunge = stats.Settings.attackLunge * (combo == 2 ? 1.5f : 1f);
-            if (Target != null)
+            if (Cibles.Valide(Target))
             {
                 // Pas d'élan si l'ennemi est déjà à portée : on ne lui rentre pas dedans.
                 Vector3 d = Target.transform.position - transform.position;

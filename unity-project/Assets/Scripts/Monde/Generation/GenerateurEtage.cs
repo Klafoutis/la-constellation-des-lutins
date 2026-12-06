@@ -571,7 +571,8 @@ public class GenerateurEtage : MonoBehaviour
             else zone = ConstruireEspaceSimple(e, e.type == ZoneEtage.Type.Couloir ? "Couloir " + (++numeroCouloir) : e.type.ToString());
             zoneDe[e] = zone;
             zones.Add(zone);
-            if (banque.habillage != null) banque.habillage.Eclairer(zone.transform, racine, e.rects);
+            // Derrière une fausse porte : aucune lumière, le passage doit se perdre dans le noir.
+            if (banque.habillage != null && e.type != ZoneEtage.Type.FaussePorte) banque.habillage.Eclairer(zone.transform, racine, e.rects);
         }
         // Voisinage et liens du brouillard : chaque ouverture (porte, passage, fausse porte) relie deux espaces ;
         // l'aperçu est fait des cases de 3 rangs de chaque côté de l'ouverture.
@@ -657,6 +658,9 @@ public class GenerateurEtage : MonoBehaviour
 
         var murs = new GameObject("Murs et portes").transform;
         murs.SetParent(racine, false); // repère de l'étage, puis rangé sous la salle
+        // Salle hostile : ses murs côté caméra restent hauts tant qu'aucun lutin n'y est entré (on ne voit pas
+        // dedans avant d'y être) ; ils passent à 1 m quand elle est découverte.
+        casesHostile = e.type == ZoneEtage.Type.Salle || e.type == ZoneEtage.Type.Boss ? new List<Vector2Int>(e.cases) : null;
         var portes = new List<Porte>();
         var ouvertures = new List<PorteGen> { e.entree };
         var entree = ConstruirePorte(murs, e.entree, "Porte entree");
@@ -681,6 +685,7 @@ public class GenerateurEtage : MonoBehaviour
             ConstruireFaussePorte(murs, e.faussePorte.Value, e.condamnee, go.GetComponent<Salle>());
         }
         ConstruireMurs(murs, e.cases, ouvertures);
+        casesHostile = null;
         murs.SetParent(go.transform, true);
 
         var salle = go.GetComponent<Salle>();
@@ -715,7 +720,9 @@ public class GenerateurEtage : MonoBehaviour
             decor.transform.localPosition = CentreHall;
             decor.transform.localRotation = RotationHall;
         }
+        sansTorches = e.type == ZoneEtage.Type.FaussePorte;
         ConstruireMurs(t, e.cases, e.passages);
+        sansTorches = false;
         var zone = t.gameObject.AddComponent<ZoneEtage>();
         zone.Definir(e.type, e.rects);
         return zone;
@@ -738,6 +745,21 @@ public class GenerateurEtage : MonoBehaviour
             var bloc = new MaterialPropertyBlock();
             bloc.SetColor("_Color", Color.Lerp(new Color(0.3f, 0.31f, 0.28f), Color.black, (k + 1) / 4.5f));
             r.SetPropertyBlock(bloc);
+        }
+        // Les murs de côté s'assombrissent aussi en s'éloignant : le passage semble continuer dans le noir.
+        foreach (var cote in new[] { t, new Vector2Int(-t.x, -t.y) })
+        {
+            float hc = (CoteCamera(cote) ? MurBas : MurHaut) + 0.02f;
+            for (int k = 1; k < 4; k++)
+            {
+                Vector2 c = milieu + (Vector2)dir * k + (Vector2)cote * 1.47f;
+                var voile = Cube("Ombre", parent, Monde(c, hc * 0.5f), dir.x != 0 ? new Vector3(1.01f, hc, 0.04f) : new Vector3(0.04f, hc, 1.01f), banque.noir, false);
+                var r = voile.GetComponent<Renderer>();
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var bloc = new MaterialPropertyBlock();
+                bloc.SetColor("_Color", Color.Lerp(new Color(0.25f, 0.25f, 0.24f), Color.black, k / 3.5f));
+                r.SetPropertyBlock(bloc);
+            }
         }
         // Le mur du fond disparaît dans le noir (il couvre le mur construit sur ce bord).
         float h = (CoteCamera(dir) ? MurBas : MurHaut) + 0.05f;
@@ -928,6 +950,12 @@ public class GenerateurEtage : MonoBehaviour
         return bords;
     }
 
+    // Murs sans torche ni lumière (passage derrière une fausse porte).
+    bool sansTorches;
+    // Cases de la salle hostile en construction : ses murs côté caméra s'abaissent quand elle est découverte.
+    List<Vector2Int> casesHostile;
+    bool CameraHostile(Vector2Int n) => casesHostile != null && CoteCamera(n);
+
     void ConstruireMurs(Transform parent, HashSet<Vector2Int> cases, List<PorteGen> ouvertures)
     {
         var trous = Trous(ouvertures);
@@ -945,10 +973,11 @@ public class GenerateurEtage : MonoBehaviour
                     if (suivant != pan) break;
                     j++;
                 }
-                bool bas = CoteCamera(n) || (pan != null && pan.bas);
+                bool cameraHostile = CameraHostile(n);
+                bool bas = !cameraHostile && (CoteCamera(n) || (pan != null && pan.bas));
                 var mur = PoserMur(parent, bords[i], j - i + 1, n, bas, out var visuel);
                 System.Func<bool> estBas = bas ? (() => true) : (System.Func<bool>)(() => false);
-                if (!bas && pan != null && pan.coupe != null)
+                if (!bas && (cameraHostile || (pan != null && pan.coupe != null)))
                 {
                     // Habillage : le mur haut et son double bas (caché) ; le brouillard échange les deux.
                     GameObject visuelBas = null;
@@ -957,7 +986,7 @@ public class GenerateurEtage : MonoBehaviour
                         PoserMur(parent, bords[i], j - i + 1, n, true, out visuelBas, false);
                         if (visuelBas != null) visuelBas.SetActive(false);
                     }
-                    var ab = new BrouillardEtage.Abaissable { mur = mur != null ? mur.transform : null, visuelHaut = visuel, visuelBas = visuelBas, derriere = new List<Vector2Int>(pan.coupe.caches) };
+                    var ab = new BrouillardEtage.Abaissable { mur = mur != null ? mur.transform : null, visuelHaut = visuel, visuelBas = visuelBas, derriere = cameraHostile ? casesHostile : new List<Vector2Int>(pan.coupe.caches) };
                     abaissables.Add(ab);
                     estBas = () => ab.bas;
                 }
@@ -978,7 +1007,7 @@ public class GenerateurEtage : MonoBehaviour
         float l = longueur + Epaisseur; // déborde un peu pour fermer les coins
         visuel = null;
         if (banque.habillage != null)
-            visuel = banque.habillage.Mur(parent, bas ? "Habillage mur bas" : "Habillage mur", Monde(centre), l, h, n.x != 0, bas, new Vector3(-n.x, 0f, -n.y));
+            visuel = banque.habillage.Mur(parent, bas ? "Habillage mur bas" : "Habillage mur", Monde(centre), l, h, n.x != 0, bas, new Vector3(-n.x, 0f, -n.y), !sansTorches);
         if (!cube) return null;
         var taille = n.x != 0 ? new Vector3(Epaisseur, h, l) : new Vector3(l, h, Epaisseur);
         var mur = Cube(bas ? "MurBas" : "Mur", parent, Monde(centre, h * 0.5f), taille, bas ? banque.murBas : banque.murHaut, true);
@@ -1039,6 +1068,7 @@ public class GenerateurEtage : MonoBehaviour
                 (battant, coupe) => hab.CouperA(battant, coupe ? battant.transform.position.y + MurBas : 100000f));
             var cachesD = bas ? null : CachesAutourDe(p);
             if (cachesD != null) abaissables.Add(new BrouillardEtage.Abaissable { porte = porteD, linteau = linteauD, derriere = new List<Vector2Int>(cachesD) });
+            LinteauHostile(go.transform, p);
             go.SetActive(true);
             return porteD;
         }
@@ -1052,8 +1082,17 @@ public class GenerateurEtage : MonoBehaviour
         // Porte haute dans un pan de mur qui s'abaisse : elle s'abaisse avec lui (porte basse, sans linteau).
         var caches = bas ? null : CachesAutourDe(p);
         if (caches != null) abaissables.Add(new BrouillardEtage.Abaissable { porte = porte, linteau = linteau, derriere = new List<Vector2Int>(caches) });
+        LinteauHostile(go.transform, p);
         go.SetActive(true);
         return porte;
+    }
+
+    // Porte côté caméra d'une salle hostile : le mur autour reste haut jusqu'à la découverte de la salle,
+    // un linteau ferme le haut de la porte en attendant (il disparaît quand le mur s'abaisse).
+    void LinteauHostile(Transform porte, PorteGen p)
+    {
+        if (!CameraHostile(p.n)) return;
+        abaissables.Add(new BrouillardEtage.Abaissable { linteau = Linteau(porte), derriere = casesHostile });
     }
 
     Transform BattantDePorte(Transform parent, float h, string nom)
@@ -1132,6 +1171,7 @@ public class GenerateurEtage : MonoBehaviour
             Cube("Chaine", go.transform, new Vector3(0f, h * 0.45f, -0.3f), new Vector3(LargeurCouloir * 0.9f, 0.07f, 0.07f), banque.chaine, false);
             Cube("Cadenas", go.transform, new Vector3(0f, h * 0.45f, -0.34f), new Vector3(0.22f, 0.26f, 0.12f), banque.chaine, false);
         }
+        LinteauHostile(go.transform, p);
         go.AddComponent<FaussePorte>().Definir(salle);
     }
 

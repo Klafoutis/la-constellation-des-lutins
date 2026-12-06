@@ -23,7 +23,8 @@ public class StatueBouclier : Ennemi
     [SerializeField] float rayonOnde = 2.8f;
     [Tooltip("Temps que met l'onde pour atteindre son rayon (s)")]
     [SerializeField] float dureeOnde = 0.3f;
-    [SerializeField] Color couleurOnde = new Color(0.6f, 0.55f, 0.5f);
+    [Tooltip("Dégâts de l'onde au décor fragile (statues dormantes) pris dedans")]
+    [SerializeField] float degatsDecor = 12f;
 
     readonly HashSet<PlayerStats> touchesOnde = new HashSet<PlayerStats>();
     Vector3 centreOnde;
@@ -31,6 +32,7 @@ public class StatueBouclier : Ennemi
     float tPreparation;
     float anim;            // -1 = abattu, 0 = repos, 1 = levé
     Quaternion reposBouclier;
+    MarcheStatue marche;
 
     void Reset()
     {
@@ -48,6 +50,7 @@ public class StatueBouclier : Ennemi
     {
         base.Awake();
         if (bouclier != null) reposBouclier = bouclier.localRotation;
+        marche = GetComponent<MarcheStatue>();
     }
 
     protected override void Attaquer()
@@ -56,9 +59,8 @@ public class StatueBouclier : Ennemi
         tOnde = 0f;
         touchesOnde.Clear();
         anim = -1f;
-        LutinCamera.Shake(0.25f);
-        EclatImpact.Creer(centreOnde, rayonOnde, couleurOnde);
-        Fissure(centreOnde);
+        LutinCamera.Shake(0.45f);
+        ImpactBouclier.Creer(centreOnde, Plat(transform.forward), rayonOnde, dureeOnde, degatsDecor);
     }
 
     protected override Vector3 Comportement()
@@ -91,23 +93,13 @@ public class StatueBouclier : Ennemi
             tPreparation = 0f;
             anim = Mathf.MoveTowards(anim, 0f, Time.deltaTime * 1.2f);
         }
+        // Tout le corps suit le geste : il se cambre et se grandit en levant le bouclier, puis plonge et
+        // fléchit de tout son poids à l'impact.
+        if (marche != null)
+            marche.Poser(anim >= 0f ? -12f * anim : 16f * -anim, anim >= 0f ? 0.06f * anim : -0.14f * -anim);
         if (bouclier == null) return;
         float angle = anim >= 0f ? -anim * angleLeve : -anim * angleAbattu;
         bouclier.localRotation = reposBouclier * Quaternion.Euler(angle, 0f, 0f);
-    }
-
-    // Fissure provisoire au sol, là où le bouclier a frappé (disparaît après quelques secondes).
-    void Fissure(Vector3 position)
-    {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        go.name = "Fissure";
-        Destroy(go.GetComponent<Collider>());
-        go.transform.position = position + Vector3.up * 0.02f;
-        go.transform.localScale = new Vector3(1.2f, 0.005f, 1.2f);
-        var r = go.GetComponent<Renderer>();
-        r.material.color = new Color(0.2f, 0.18f, 0.16f);
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        Destroy(go, 4f);
     }
 
     protected override void OnMort()

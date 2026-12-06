@@ -42,17 +42,11 @@ public class StatueDormante : MonoBehaviour, IDamageable
         if (!detruite) transform.localScale = tailleBase;
     }
 
-    // Provisoire : la statue s'écrase et s'enfonce, puis disparaît.
+    // La statue éclate en morceaux de pierre et de mousse (BrisurePierre), puis l'objet disparaît.
     IEnumerator Effondrer()
     {
-        Vector3 depart = transform.position;
-        for (float t = 0f; t < 0.5f; t += Time.deltaTime)
-        {
-            float k = t / 0.5f;
-            transform.localScale = new Vector3(tailleBase.x * (1f + 0.3f * k), tailleBase.y * (1f - 0.9f * k), tailleBase.z * (1f + 0.3f * k));
-            transform.position = depart + Vector3.down * 0.2f * k;
-            yield return null;
-        }
+        BrisurePierre.Briser(gameObject, 0.3f, 0.8f);
+        yield return null;
         Destroy(gameObject);
     }
 }

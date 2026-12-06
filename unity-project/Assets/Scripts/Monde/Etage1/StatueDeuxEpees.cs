@@ -30,6 +30,9 @@ public class StatueDeuxEpees : Ennemi
     int coup;
     float t;
     Quaternion reposGauche = Quaternion.identity, reposDroite = Quaternion.identity;
+    MarcheStatue marche;
+    float tPreparation;
+    float tangage, hauteur, lacet; // pose du corps, lissée
 
     void Reset()
     {
@@ -48,6 +51,7 @@ public class StatueDeuxEpees : Ennemi
         base.Awake();
         if (epeeGauche != null) reposGauche = epeeGauche.localRotation;
         if (epeeDroite != null) reposDroite = epeeDroite.localRotation;
+        marche = GetComponent<MarcheStatue>();
     }
 
     protected override void Attaquer()
@@ -63,6 +67,7 @@ public class StatueDeuxEpees : Ennemi
         if (!enCombo) deplacement = base.Comportement();
         else deplacement = Combo();
         MettreAJourEpees();
+        MettreAJourCorps();
         return deplacement;
     }
 
@@ -148,6 +153,41 @@ public class StatueDeuxEpees : Ennemi
         float lissage = 1f - Mathf.Exp(-12f * Time.deltaTime);
         if (epeeGauche != null) epeeGauche.localRotation = direct && coup % 2 == 1 ? voulueG : Quaternion.Slerp(epeeGauche.localRotation, voulueG, lissage);
         if (epeeDroite != null) epeeDroite.localRotation = direct && coup % 2 == 0 ? voulueD : Quaternion.Slerp(epeeDroite.localRotation, voulueD, lissage);
+    }
+
+    // Le corps porte le geste : en garde, elle se ramasse et tourne le buste du côté de l'épée qui va frapper ;
+    // à chaque coup, le buste pivote d'un côté à l'autre en plongeant vers l'avant, puis se redresse pendant la pause.
+    void MettreAJourCorps()
+    {
+        if (marche == null) return;
+        float vT = 0f, vH = 0f, vL = 0f, vitesseLissage = 14f;
+        tPreparation = phase == Phase.Preparation ? tPreparation + Time.deltaTime : 0f;
+        if (enCombo)
+        {
+            float cote = coup % 2 == 0 ? 1f : -1f; // droite : armé à droite, finit à gauche
+            float actif = dureeCoup * MultiplicateurDureeAttaque;
+            float k = Mathf.Clamp01(t / Mathf.Max(0.01f, actif));
+            float e = 1f - (1f - k) * (1f - k);
+            vL = cote * Mathf.Lerp(28f, -34f, e);
+            vT = Mathf.Lerp(-4f, 14f, e);
+            vH = -0.07f * Mathf.Sin(e * Mathf.PI * 0.5f);
+            vitesseLissage = t < actif ? 40f : 10f;
+        }
+        else if (phase == Phase.Preparation)
+        {
+            float k = Mathf.Clamp01(tPreparation / Mathf.Max(0.01f, dureePreparation * MultiplicateurDureeAttaque));
+            float e = k * k * (3f - 2f * k);
+            vL = 28f * e;   // le premier coup part de la droite
+            vT = -6f * e;   // se cambre un peu
+            vH = -0.06f * e; // fléchit
+            // tremblement de tension en fin d'annonce
+            vL += Mathf.Sin(Time.time * 55f) * 1.5f * Mathf.Max(0f, k - 0.6f) / 0.4f;
+        }
+        float l = 1f - Mathf.Exp(-vitesseLissage * Time.deltaTime);
+        tangage = Mathf.Lerp(tangage, vT, l);
+        hauteur = Mathf.Lerp(hauteur, vH, l);
+        lacet = Mathf.Lerp(lacet, vL, l);
+        marche.Poser(tangage, hauteur, lacet);
     }
 
     protected override void OnMort()
