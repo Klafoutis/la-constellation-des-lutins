@@ -106,7 +106,7 @@ public class LutinTestPanel : MonoBehaviour
         GUILayout.BeginArea(new Rect(20, 20, 900, 400), GUI.skin.box);
         GUILayout.Label($"{fpsMoyen:0} images/s · pire image {pireImageAffichee * 1000f:0} ms · écran {Screen.width} × {Screen.height}", style);
         GUILayout.Label($"{Axes("P1")}     {Axes("P2")}", style);
-        GUILayout.Label("P1 : WASD, Espace attaque, Alt esquive   |   P2 : flèches, pavé 1 attaque (et arrivée), pavé 2 esquive", style);
+        GUILayout.Label("P1 : WASD, Espace attaque, V esquive   |   P2 : flèches, pavé 1 attaque (et arrivée), pavé 2 esquive", style);
         GUILayout.Label("K salle terminée · L / M retirer un objet P1 / P2 · H soigner · P / R mesures de poids", style);
         string max = GameSettings.MaxWeight > 0f ? $" / {GameSettings.MaxWeight:0.#}" : "";
         foreach (var p in m.Players)

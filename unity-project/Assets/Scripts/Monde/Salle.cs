@@ -32,11 +32,13 @@ public class Salle : MonoBehaviour
     [Tooltip("Position du coffre, en coordonnées locales de la salle")]
     [SerializeField] Vector3 positionCoffre = Vector3.zero;
     [Tooltip("Chance que le coffre apparaisse quand la salle est terminée (0,3 = 30 %)")]
-    [SerializeField, Range(0f, 1f)] float chanceCoffre = 0.3f;
+    [SerializeField, Range(0f, 1f)] float chanceCoffre = 0.5f;
 
     Bounds[] zonesEnPlus; // salle en L (GenerateurEtage) : deuxième rectangle
     readonly List<Ennemi> ennemis = new List<Ennemi>();
     int ennemisVivants;
+    // Objectifs à détruire en plus des ennemis (braseros invocateurs) : la salle ne se termine pas avant.
+    int objectifsRestants;
     Etage etage;
 
     public int NumeroEtage => etage != null ? etage.Numero : 1;
@@ -116,7 +118,7 @@ public class Salle : MonoBehaviour
         AmenerLePartenaire(premier);
         Demarree?.Invoke(this);
 
-        if (ennemisVivants <= 0)
+        if (ennemisVivants <= 0 && objectifsRestants <= 0)
         {
             Terminer();
             return;
@@ -144,7 +146,26 @@ public class Salle : MonoBehaviour
     void OnEnnemiMort(Ennemi e)
     {
         ennemisVivants = Mathf.Max(0, ennemisVivants - 1);
-        if (ennemisVivants == 0 && EtatSalle == Etat.EnCombat) Terminer();
+        if (ennemisVivants == 0 && objectifsRestants <= 0 && EtatSalle == Etat.EnCombat) Terminer();
+    }
+
+    // Ennemi apparu pendant le combat (invocation) : compté et réveillé tout de suite.
+    public void AjouterEnnemi(Ennemi e)
+    {
+        if (e == null || ennemis.Contains(e)) return;
+        ennemis.Add(e);
+        e.Salle = this;
+        e.Mort += OnEnnemiMort;
+        ennemisVivants++;
+        if (EtatSalle == Etat.EnCombat) e.Reveiller();
+    }
+
+    public void AjouterObjectif() => objectifsRestants++;
+
+    public void ObjectifAtteint()
+    {
+        objectifsRestants = Mathf.Max(0, objectifsRestants - 1);
+        if (ennemisVivants == 0 && objectifsRestants == 0 && EtatSalle == Etat.EnCombat) Terminer();
     }
 
     void Terminer()

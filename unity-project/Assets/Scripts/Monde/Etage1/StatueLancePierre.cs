@@ -13,6 +13,8 @@ public class StatueLancePierre : Ennemi
     [SerializeField] Transform poche;
     [Tooltip("Pierre visible dans la poche pendant l'annonce (enfant, cachée le reste du temps)")]
     [SerializeField] GameObject caillouEnPoche;
+    [Tooltip("Élastiques (pivot à la pointe de la fourche, bande tendue vers la poche au repos) : suivent la poche")]
+    [SerializeField] Transform[] elastiques;
     [Tooltip("Distance dont la poche recule quand l'élastique est tendu")]
     [SerializeField] float tension = 0.35f;
     [SerializeField] float vitesseCaillou = 11f;
@@ -23,6 +25,8 @@ public class StatueLancePierre : Ennemi
 
     Vector3 reposPoche;
     float tPreparation;
+    float tRecul; // 1 au tir, redescend à 0
+    MarcheStatue marche;
 
     void Reset()
     {
@@ -38,7 +42,47 @@ public class StatueLancePierre : Ennemi
     {
         base.Awake();
         if (poche != null) reposPoche = poche.localPosition;
+        marche = GetComponent<MarcheStatue>();
         if (caillouEnPoche != null) caillouEnPoche.SetActive(false);
+        PreparerElastiques();
+    }
+
+    // Chaque élastique passe sous un support orienté de sa pointe vers la poche : tourner le support et l'allonger
+    // sur son axe z suffit à garder la bande tendue entre la fourche et la poche.
+    Transform[] supports;
+    float[] longueursRepos;
+    void PreparerElastiques()
+    {
+        if (elastiques == null || poche == null) return;
+        supports = new Transform[elastiques.Length];
+        longueursRepos = new float[elastiques.Length];
+        for (int i = 0; i < elastiques.Length; i++)
+        {
+            var e = elastiques[i];
+            if (e == null) continue;
+            Vector3 vers = e.parent.InverseTransformPoint(poche.position) - e.localPosition;
+            var s = new GameObject(e.name + " (tension)").transform;
+            s.SetParent(e.parent, false);
+            s.localPosition = e.localPosition;
+            s.localRotation = Quaternion.LookRotation(vers);
+            e.SetParent(s, true);
+            supports[i] = s;
+            longueursRepos[i] = Mathf.Max(0.001f, vers.magnitude);
+        }
+    }
+
+    void SuivreElastiques()
+    {
+        if (supports == null) return;
+        for (int i = 0; i < supports.Length; i++)
+        {
+            var s = supports[i];
+            if (s == null) continue;
+            Vector3 vers = s.parent.InverseTransformPoint(poche.position) - s.localPosition;
+            if (vers.sqrMagnitude < 1e-6f) continue;
+            s.localRotation = Quaternion.LookRotation(vers);
+            s.localScale = new Vector3(1f, 1f, vers.magnitude / longueursRepos[i]);
+        }
     }
 
     // Trop loin : avance. Trop près : recule. Entre les deux : reste et tire.
@@ -60,6 +104,7 @@ public class StatueLancePierre : Ennemi
     protected override void Attaquer()
     {
         if (caillouEnPoche != null) caillouEnPoche.SetActive(false);
+        tRecul = 1f;
         if (caillou == null || cible == null) return;
         Vector3 depart = poche != null ? poche.position : transform.position + Vector3.up * 0.7f + transform.forward * 0.5f;
         Vector3 vise = cible.transform.position + Vector3.up * 0.6f;
@@ -79,7 +124,22 @@ public class StatueLancePierre : Ennemi
         if (caillouEnPoche != null && caillouEnPoche.activeSelf != prepare) caillouEnPoche.SetActive(prepare);
         if (poche == null) return;
         float k = prepare ? Mathf.Clamp01(tPreparation / Mathf.Max(0.01f, dureePreparation * MultiplicateurDureeAttaque)) : 0f;
-        poche.localPosition = reposPoche + Vector3.back * tension * k;
+        tRecul = Mathf.MoveTowards(tRecul, 0f, Time.deltaTime / 0.45f);
+        // Au lâcher, la poche file vers l'avant, dépasse la fourche et rebondit avant de se calmer.
+        float r = 1f - tRecul;
+        float rebond = tRecul > 0f ? Mathf.Sin(r * Mathf.PI * 3f) * tRecul * 0.22f : 0f;
+        poche.localPosition = reposPoche + Vector3.back * tension * k + Vector3.forward * rebond;
+        if (marche != null)
+        {
+            // Il s'arc-boute en arrière en tendant l'élastique (avec un léger tremblement), puis le tir le
+            // secoue : à-coup en arrière, petit saut, et il revient d'aplomb.
+            float tremble = Mathf.Sin(Time.time * 60f) * 1.2f * Mathf.Max(0f, k - 0.7f) / 0.3f;
+            float secousse = tRecul * tRecul;
+            marche.Poser(-10f * k + tremble - 16f * secousse + 6f * Mathf.Sin(r * Mathf.PI) * tRecul,
+                         -0.04f * k + 0.05f * Mathf.Sin(r * Mathf.PI) * tRecul,
+                         4f * k);
+        }
+        SuivreElastiques();
     }
 
     protected override void OnMort()

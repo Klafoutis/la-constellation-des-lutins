@@ -8,9 +8,11 @@ using UnityEngine;
 // Salle + sol + contenu (ennemis de l'étage 1, statues dormantes couvertes de mousse, obstacles provisoires
 // en primitives). Les murs et les portes ne sont PAS dans le prefab : le générateur les construit.
 //
-// Un prefab qui existe déjà n'est jamais écrasé par « Construire » : on peut le retoucher à la main
-// (déplacer un ennemi, changer un obstacle…). Penser alors à garder ModeleSalle à jour (rectangles,
-// zones bloquées). « Reconstruire (écrase) » repart de zéro.
+// Un prefab qui existe déjà n'est jamais écrasé par « Construire » : les salles ont été retouchées à la main
+// (modèles Blender et KayKit, éclairage, braseros invocateurs…). Penser à garder ModeleSalle à jour (rectangles,
+// zones bloquées). Le menu « Reconstruire (écrase) » a été retiré : il aurait remis les primitives provisoires.
+// La banque existante n'est pas modifiée non plus (liste des salles, matériaux) : la Salle des feux en a été
+// retirée à la main et n'est plus construite.
 // Menu : Monde > Construire la banque de salles de l'étage 1.
 public static class BanqueSallesEtage1Builder
 {
@@ -42,15 +44,6 @@ public static class BanqueSallesEtage1Builder
         Debug.Log("Étage 1 : banque de salles prête (" + CheminBanque + "). Les prefabs existants n'ont pas été touchés.");
     }
 
-    [MenuItem("Monde/Reconstruire la banque de salles de l'étage 1 (écrase les prefabs)")]
-    public static void MenuEcraser()
-    {
-        if (!EditorUtility.DisplayDialog("Banque de salles de l'étage 1",
-            "Recréer TOUS les prefabs de salles de l'étage 1 ? Les retouches faites à la main seront perdues.", "Recréer", "Annuler")) return;
-        Construire(true);
-        Debug.Log("Étage 1 : banque de salles reconstruite.");
-    }
-
     public static BanqueSalles Construire(bool ecraser)
     {
         Dossiers();
@@ -59,6 +52,7 @@ public static class BanqueSallesEtage1Builder
         var modeles = new List<ModeleSalle>();
         for (int i = 0; i < specs.Count; i++)
         {
+            if (specs[i].nom == "Salle des feux") continue; // retirée de l'étage 1
             string chemin = $"{DossierSalles}/{i + 1:00}_{NomFichier(specs[i].nom)}.prefab";
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(chemin);
             if (prefab == null || ecraser) prefab = CreerSalle(specs[i], i, bestiaire, chemin);
@@ -76,6 +70,7 @@ public static class BanqueSallesEtage1Builder
         if (hall == null || ecraser) hall = CreerHall(cheminHall, bestiaire);
 
         var banque = AssetDatabase.LoadAssetAtPath<BanqueSalles>(CheminBanque);
+        if (banque != null && !ecraser) return banque; // banque déjà réglée à la main : on n'y touche pas
         if (banque == null)
         {
             banque = ScriptableObject.CreateInstance<BanqueSalles>();

@@ -26,6 +26,11 @@ public class ElementaireFeu : Ennemi
     [SerializeField] Transform flamme;
     [Tooltip("Inclinaison maximale de la flamme en pleine course (degrés)")]
     [SerializeField] float inclinaisonMax = 30f;
+    [Tooltip("Petites jambes (pivot à la hanche) : courent quand il se déplace")]
+    [SerializeField] Transform jambeGauche, jambeDroite;
+    [Tooltip("Foulées par seconde à pleine vitesse")]
+    [SerializeField] float cadence = 4f;
+    [SerializeField] float amplitudeFoulee = 45f;
 
     [Header("Traînée de feu")]
     [Tooltip("Temps entre deux petites flammes laissées au sol (s). 0 = pas de traînée")]
@@ -43,9 +48,13 @@ public class ElementaireFeu : Ennemi
     float graine;
     float intensiteBase;
     float prochaineTrainee;
+    Mesh maillageTrainee;
+    Material materiauTrainee;
     float inclinaison;
     Vector3 tailleFlamme = Vector3.one;
     Quaternion reposFlamme = Quaternion.identity;
+    Quaternion reposJambeG = Quaternion.identity, reposJambeD = Quaternion.identity;
+    float foulee;
 
     void Reset()
     {
@@ -68,6 +77,16 @@ public class ElementaireFeu : Ennemi
             tailleFlamme = flamme.localScale;
             reposFlamme = flamme.localRotation;
         }
+        // Traînée : des petites copies de la flamme, avec son matériau de feu (pas celui du corps, en palette).
+        var corpsFlamme = flamme != null ? flamme.GetComponentInChildren<MeshFilter>() : null;
+        if (corpsFlamme != null)
+        {
+            maillageTrainee = corpsFlamme.sharedMesh;
+            materiauTrainee = corpsFlamme.GetComponent<Renderer>().sharedMaterial;
+        }
+        else if (rendu != null) materiauTrainee = rendu.sharedMaterial;
+        if (jambeGauche != null) reposJambeG = jambeGauche.localRotation;
+        if (jambeDroite != null) reposJambeD = jambeDroite.localRotation;
     }
 
     // Toujours en mouvement : vers le lutin (en serpentant), ou à l'écart juste après l'avoir brûlé.
@@ -108,10 +127,19 @@ public class ElementaireFeu : Ennemi
             flamme.localRotation = reposFlamme * Quaternion.Euler(-inclinaison, 0f, 0f); // le haut part vers l'arrière
         }
 
+        if (!EstMort)
+        {
+            float allure = Mathf.Clamp01(vitesseSol / Mathf.Max(0.1f, vitesse));
+            foulee += Time.deltaTime * cadence * Mathf.PI * 2f * Mathf.Max(allure, 0.15f);
+            float a = Mathf.Sin(foulee) * amplitudeFoulee * allure;
+            if (jambeGauche != null) jambeGauche.localRotation = reposJambeG * Quaternion.Euler(a, 0f, 0f);
+            if (jambeDroite != null) jambeDroite.localRotation = reposJambeD * Quaternion.Euler(-a, 0f, 0f);
+        }
+
         if (intervalleTrainee > 0f && vitesseSol > 0.5f && Time.time >= prochaineTrainee)
         {
             prochaineTrainee = Time.time + intervalleTrainee;
-            FlammeAuSol.Creer(transform.position, tailleTrainee, rendu != null ? rendu.sharedMaterial : null, dureeTrainee);
+            FlammeAuSol.Creer(transform.position, tailleTrainee * 2.2f, materiauTrainee, dureeTrainee, maillageTrainee);
         }
 
         if (lumiere == null) return;
@@ -122,6 +150,48 @@ public class ElementaireFeu : Ennemi
         }
         float bruit = Mathf.PerlinNoise(t, graine + 7f) * 2f - 1f;
         lumiere.intensity = intensiteBase * (1f + bruit * vacillement);
+    }
+
+    // Mort : la flamme s'éteint de façon stylisée. Un dernier sursaut (elle se gonfle), puis elle s'écrase et
+    // se rétracte jusqu'au sol en s'élargissant, les jambes rentrent, et quelques volutes de fumée s'échappent.
+    protected override void OnMort()
+    {
+        StartCoroutine(Eteindre());
+    }
+
+    System.Collections.IEnumerator Eteindre()
+    {
+        Vector3 taille = flamme != null ? flamme.localScale : Vector3.one;
+        Vector3 tailleJambes = jambeGauche != null ? jambeGauche.localScale : Vector3.one;
+        float haut = transform.position.y + 0.75f;
+        for (int i = 0; i < 3; i++)
+            FumeeEteinte.Creer(new Vector3(transform.position.x, haut, transform.position.z) + Random.insideUnitSphere * 0.1f, 0.35f + i * 0.08f, 0.15f + i * 0.08f);
+        const float sursaut = 0.12f, duree = 0.55f;
+        for (float t = 0f; t < duree; t += Time.deltaTime)
+        {
+            float k = t / duree;
+            if (flamme != null)
+            {
+                if (t < sursaut)
+                {
+                    float s = Mathf.Sin(t / sursaut * Mathf.PI);
+                    flamme.localScale = Vector3.Scale(taille, new Vector3(1f + 0.25f * s, 1f + 0.2f * s, 1f + 0.25f * s));
+                }
+                else
+                {
+                    float e = Mathf.Clamp01((t - sursaut) / (duree - sursaut));
+                    float h = 1f - e * e;                         // retombe de plus en plus vite
+                    float l = Mathf.Lerp(1f, 1.5f, Mathf.Sin(e * Mathf.PI * 0.5f)) * (1f - e * e * e); // s'étale puis disparaît
+                    flamme.localScale = Vector3.Scale(taille, new Vector3(l, Mathf.Max(0.001f, h), l));
+                    flamme.localRotation = Quaternion.Euler(0f, e * 90f, 0f);
+                }
+            }
+            float j = 1f - Mathf.Clamp01(k * 3f);
+            if (jambeGauche != null) jambeGauche.localScale = tailleJambes * j;
+            if (jambeDroite != null) jambeDroite.localScale = tailleJambes * j;
+            yield return null;
+        }
+        if (flamme != null) flamme.gameObject.SetActive(false);
     }
 
     void OnDrawGizmosSelected()
