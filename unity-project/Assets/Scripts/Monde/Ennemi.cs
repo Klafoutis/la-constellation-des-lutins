@@ -10,7 +10,7 @@ using UnityEngine;
 // Objets bonus : le gel (EtatsEnnemi) ralentit déplacement et attaques ; le pendentif à l'œil
 // ralentit les attaques de tous les ennemis (EffetsBonus.RalentissementAttaquesEnnemis).
 [RequireComponent(typeof(CharacterController))]
-public abstract class Ennemi : MonoBehaviour, IDamageable
+public abstract class Ennemi : MonoBehaviour, IDamageable, ICible
 {
     // Ennemis présents dans la scène (ciblage automatique des lutins).
     static readonly System.Collections.Generic.List<Ennemi> tous = new System.Collections.Generic.List<Ennemi>();
@@ -37,6 +37,10 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     [Tooltip("Rendu qui flashe en blanc quand l'ennemi est touché")]
     [SerializeField] protected Renderer rendu;
     [SerializeField] float dureeMort = 0.6f;
+    // Écrasement : l'ennemi s'aplatit au sol (par défaut). Brisure : statue qui éclate en morceaux de pierre
+    // (BrisurePierre). Personnalisée : le script de l'ennemi anime sa propre mort (OnMort), rien n'est écrasé.
+    protected enum StyleMort { Ecrasement, Brisure, Personnalisee }
+    [SerializeField] StyleMort styleMort = StyleMort.Ecrasement;
 
     [Header("Coup reçu (repris d'ExemplePF)")]
     [Tooltip("Recul quand un lutin le frappe (unités/s). 0 = ne recule pas (boss)")]
@@ -58,6 +62,11 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     MaterialPropertyBlock bloc;
     protected EtatsEnnemi etats;
     static readonly int CouleurId = Shader.PropertyToID("_Color");
+    static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+    // Modèles texturés (palette) : le flash passe par l'émission de chaque rendu dont le matériau l'active.
+    Renderer[] rendusEmissifs;
+    Color[] emissionsBase;
+    bool flashAffiche;
 
     public Salle Salle { get; set; }
     public bool EstMort => phase == Phase.Mort;
@@ -87,6 +96,17 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
         if (rendu == null) rendu = GetComponentInChildren<Renderer>();
         if (rendu != null) couleurBase = rendu.sharedMaterial.color;
         bloc = new MaterialPropertyBlock();
+        var emissifs = new System.Collections.Generic.List<Renderer>();
+        var bases = new System.Collections.Generic.List<Color>();
+        foreach (var r in GetComponentsInChildren<Renderer>(true))
+        {
+            var m = r.sharedMaterial;
+            if (m == null || !m.HasProperty(EmissionId) || !m.IsKeywordEnabled("_EMISSION")) continue;
+            emissifs.Add(r);
+            bases.Add(m.GetColor(EmissionId));
+        }
+        rendusEmissifs = emissifs.ToArray();
+        emissionsBase = bases.ToArray();
         etats = GetComponent<EtatsEnnemi>();
         if (etats == null) etats = gameObject.AddComponent<EtatsEnnemi>();
     }
@@ -127,7 +147,7 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
             // L'ennemi s'écrase au sol avant de disparaître.
             minuteur -= Time.deltaTime;
             float k = 1f - Mathf.Clamp01(minuteur / Mathf.Max(0.01f, dureeMort));
-            transform.localScale = Vector3.Lerp(tailleAvantMort, new Vector3(tailleAvantMort.x * 1.3f, tailleAvantMort.y * 0.05f, tailleAvantMort.z * 1.3f), Mathf.Clamp01(k * 2.5f));
+            if (styleMort == StyleMort.Ecrasement) transform.localScale = Vector3.Lerp(tailleAvantMort, new Vector3(tailleAvantMort.x * 1.3f, tailleAvantMort.y * 0.05f, tailleAvantMort.z * 1.3f), Mathf.Clamp01(k * 2.5f));
             if (minuteur <= 0f) Destroy(gameObject);
             return;
         }
@@ -222,7 +242,13 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
         minuteur = dureeMort;
         OnMort();
         corps.enabled = false;                 // les lutins passent à travers le corps
-        tailleAvantMort = transform.localScale; // visuel provisoire : l'ennemi s'écrase (voir Update)
+        tailleAvantMort = transform.localScale; // écrasement (voir Update)
+        if (styleMort == StyleMort.Brisure)
+        {
+            BrisurePierre.Briser(gameObject);
+            foreach (var l in GetComponentsInChildren<Light>()) l.enabled = false;
+            minuteur = Mathf.Min(minuteur, 0.1f);
+        }
         Mort?.Invoke(this);
     }
 
@@ -288,8 +314,21 @@ public abstract class Ennemi : MonoBehaviour, IDamageable
     // Flash blanc quand il est touché (plus de clignotement jaune avant ses attaques).
     void MettreAJourCouleur()
     {
-        if (rendu == null) return;
         flashTouche -= Time.deltaTime;
+        bool flash = flashTouche > 0f;
+        if (rendusEmissifs != null && flash != flashAffiche)
+        {
+            flashAffiche = flash;
+            for (int i = 0; i < rendusEmissifs.Length; i++)
+            {
+                var r = rendusEmissifs[i];
+                if (r == null) continue;
+                r.GetPropertyBlock(bloc);
+                bloc.SetColor(EmissionId, flash ? emissionsBase[i] + new Color(0.7f, 0.7f, 0.7f) : emissionsBase[i]);
+                r.SetPropertyBlock(bloc);
+            }
+        }
+        if (rendu == null) return;
         Color c = couleurBase;
         if (flashTouche > 0f) c = Color.white;
         rendu.GetPropertyBlock(bloc);
