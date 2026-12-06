@@ -7,7 +7,7 @@ public class BrumeSalle : MonoBehaviour
 {
     readonly List<ParticleSystem> systemes = new List<ParticleSystem>();
     bool dissipe;
-    float duree = 1.6f;
+    float duree = 0.2f; // dissipation quasi instantanée quand un lutin entre
     ParticleSystem.Particle[] tampon;
 
     // Une nappe par rectangle (repère de l'étage « repere »).
@@ -30,17 +30,17 @@ public class BrumeSalle : MonoBehaviour
             main.duration = 10f;
             main.startLifetime = new ParticleSystem.MinMaxCurve(8f, 12f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.03f, 0.15f);
-            main.startSize = new ParticleSystem.MinMaxCurve(3f, 6f);
+            main.startSize = new ParticleSystem.MinMaxCurve(4f, 8f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             main.startColor = couleur;
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
-            main.maxParticles = Mathf.Clamp(Mathf.RoundToInt(aire / 2.5f), 12, 220);
+            main.maxParticles = Mathf.Clamp(Mathf.RoundToInt(aire / 1.1f), 24, 420);
             main.scalingMode = ParticleSystemScalingMode.Hierarchy;
             var em = ps.emission;
             em.rateOverTime = main.maxParticles / 10f;
             var sh = ps.shape;
             sh.shapeType = ParticleSystemShapeType.Box;
-            sh.scale = new Vector3(Mathf.Max(1f, r.width - 1f), 1.4f, Mathf.Max(1f, r.height - 1f));
+            sh.scale = new Vector3(Mathf.Max(1f, r.width - 1f), 2.2f, Mathf.Max(1f, r.height - 1f));
             var rot = ps.rotationOverLifetime;
             rot.enabled = true;
             rot.z = new ParticleSystem.MinMaxCurve(-0.15f, 0.15f);
