@@ -312,6 +312,9 @@ public abstract class Ennemi : MonoBehaviour, IDamageable, ICible
     }
 
     // Flash blanc quand il est touché (plus de clignotement jaune avant ses attaques).
+    Color couleurAffichee;
+    bool couleurPosee;
+
     void MettreAJourCouleur()
     {
         flashTouche -= Time.deltaTime;
@@ -331,6 +334,10 @@ public abstract class Ennemi : MonoBehaviour, IDamageable, ICible
         if (rendu == null) return;
         Color c = couleurBase;
         if (flashTouche > 0f) c = Color.white;
+        // Seulement quand la couleur change (et non à chaque image, pour chaque ennemi même endormi).
+        if (couleurPosee && c == couleurAffichee) return;
+        couleurPosee = true;
+        couleurAffichee = c;
         rendu.GetPropertyBlock(bloc);
         bloc.SetColor(CouleurId, c);
         rendu.SetPropertyBlock(bloc);
