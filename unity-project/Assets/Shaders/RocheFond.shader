@@ -14,7 +14,9 @@ Shader "Monde/Roche (fond)"
         Pass
         {
             ZWrite On
-            ZTest Always
+            // LEqual : en forward elle est dessinée en premier (tout passe) ; en deferred elle vient après
+            // les objets opaques et ne remplit que le fond, là où rien n'est dessiné.
+            ZTest LEqual
             Cull Off
             CGPROGRAM
             #pragma vertex vert
