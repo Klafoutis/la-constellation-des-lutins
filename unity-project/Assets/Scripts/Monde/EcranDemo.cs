@@ -58,6 +58,7 @@ public class EcranDemo : MonoBehaviour
 
     void Update()
     {
+        MesurerFps();
         GestionBorne.EcranTitre = ecran == Ecran.Titre; // l'attract mode ne démarre que sur l'écran titre
         HudJeu.MenuAffiche = ecran == Ecran.Titre || ecran == Ecran.ChoixEtage || ecran == Ecran.ChoixSalle; // HUD caché dans les menus
         switch (ecran)
@@ -333,9 +334,11 @@ public class EcranDemo : MonoBehaviour
             if (modeTest != null)
                 GUI.Label(new Rect(20f * k, Screen.height - 50f * k, 800f * k, 40f * k), modeTest, petit);
             Seed(k);
+            Fps(k);
             return;
         }
         Seed(k);
+        Fps(k);
         var m = LutinsManager.Instance;
         if (m != null)
             for (int i = 0; i < m.Players.Count; i++)
@@ -354,6 +357,29 @@ public class EcranDemo : MonoBehaviour
             GUI.Label(new Rect(x, y - 36f * k, w, 34f * k), "Gardien de l'étoile", petit);
             Barre(new Rect(x, y, w, 24f * k), boss.Vie01, new Color(0.85f, 0.2f, 0.2f));
         }
+    }
+
+    // Images par seconde (moyenne sur une demi-seconde), en petit au-dessus de la seed : pour suivre les perfs.
+    float fpsCumul, fps;
+    int fpsImages;
+
+    void MesurerFps()
+    {
+        fpsCumul += Time.unscaledDeltaTime;
+        fpsImages++;
+        if (fpsCumul < 0.5f) return;
+        fps = fpsImages / fpsCumul;
+        fpsCumul = 0f;
+        fpsImages = 0;
+    }
+
+    void Fps(float k)
+    {
+        if (fps <= 0f) return;
+        var avant = petit.normal.textColor;
+        petit.normal.textColor = fps >= 55f ? new Color(0.6f, 1f, 0.6f, 0.8f) : fps >= 30f ? new Color(1f, 0.85f, 0.4f, 0.85f) : new Color(1f, 0.45f, 0.4f, 0.9f);
+        GUI.Label(new Rect(Screen.width - 260f * k, Screen.height - 80f * k, 250f * k, 40f * k), $"{Mathf.RoundToInt(fps)} FPS", petit);
+        petit.normal.textColor = avant;
     }
 
     // Seed de la partie (étages générés), en petit en bas à droite : pour rejouer ou signaler un étage.
