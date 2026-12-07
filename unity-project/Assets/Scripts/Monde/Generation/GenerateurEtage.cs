@@ -599,6 +599,11 @@ public class GenerateurEtage : MonoBehaviour
                 liens.Add(lien);
             }
         HabillerSols(racine);
+        // Rendu : copies de matériaux réunies, décor immobile regroupé (même image, beaucoup moins d'appels de dessin).
+        OptimisationEtage.UnifierMateriaux(racine);
+        var mursMobiles = new HashSet<Transform>();
+        foreach (var a in abaissables) if (a.mur != null) mursMobiles.Add(a.mur);
+        OptimisationEtage.Regrouper(racine, mursMobiles);
         foreach (var z in zones) z.RelireRendus();
         foreach (var z in zones) if (z.TypeZone == ZoneEtage.Type.Depart) z.Decouverte = true;
         var brouillard = GetComponent<BrouillardEtage>();

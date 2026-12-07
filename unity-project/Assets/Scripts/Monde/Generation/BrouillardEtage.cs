@@ -92,7 +92,8 @@ public class BrouillardEtage : MonoBehaviour
                 brumes[z] = BrumeSalle.Creer(z.transform, parent, z.Rectangles, habillage.materiauBrume, habillage.couleurBrume);
             Montrer(z, z.Decouverte);
         }
-        foreach (var lien in liens)
+        // Étage habillé : pas de taches d'aperçu (la salle voisine se voit, sombre, à travers les portes).
+        if (!Habille) foreach (var lien in liens)
         {
             lien.objetDansB = Apercu(lien.apercuDansB, lien.versB, "Apercu " + lien.b.name);
             lien.objetDansA = Apercu(lien.apercuDansA, -lien.versB, "Apercu " + lien.a.name);
