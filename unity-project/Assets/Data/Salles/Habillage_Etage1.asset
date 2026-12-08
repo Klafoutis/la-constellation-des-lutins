@@ -154,8 +154,68 @@ MonoBehaviour:
   - modele: {fileID: 2000983122132549373, guid: 6632a56c4dad3fd46af1eb209a1ad47f, type: 3}
     poids: 1
     vegetal: 1
+  - modele: {fileID: 4288977458690468536, guid: 158c6853276cc0d409b58c3c67fd7036, type: 3}
+    poids: 0.7
+    vegetal: 1
+  - modele: {fileID: 2638514011393197762, guid: db646cea89c3bd641a0567b7df67b9ae, type: 3}
+    poids: 0.7
+    vegetal: 1
   chanceLierre: 0.4
   echellePlantes: {x: 0.8, y: 1.35}
+  racines:
+  - modele: {fileID: 6833847587060304628, guid: 24cd155ada2d8264585508667df653f7, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 1899613715516612265, guid: 8b4f6481f5080e7499846220ca879185, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 7385430530824571837, guid: 0ac18a5aa25a56b4a916e0cc0687df80, type: 3}
+    poids: 1
+    vegetal: 1
+  chanceRacine: 0.25
+  moussesMurales:
+  - modele: {fileID: 8725340458348427922, guid: 927ce3fff81c0cf4ab79bec877b24ced, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 4928647397431069626, guid: 86dbc80540320f84197e36b77f053fbe, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 4222372965616451790, guid: 28358f9dea6938e4b9f73e57b69d87a9, type: 3}
+    poids: 1
+    vegetal: 1
+  chanceMousseMurale: 0.45
+  moussesCrete:
+  - modele: {fileID: 8127420737225606161, guid: 82352cc4124103948bf6e054f17c42b6, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 325135090132040969, guid: f37dadc4968dea24eb0061da883649c0, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 6096455694154722742, guid: b70eeb14c716da8438141caff0e241a8, type: 3}
+    poids: 1
+    vegetal: 1
+  chanceMousseCrete: 0.4
+  herbesFissures:
+  - modele: {fileID: 2178710905147903452, guid: b777dc5c570056740a97aec944da74b5, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 8718164193593144698, guid: 873ac6e794bee04489cffe63d4db23d7, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 713261469761934777, guid: e38bd9794d14ab644bb4bf51b3ed803b, type: 3}
+    poids: 1
+    vegetal: 1
+  densiteFissures: 0.5
+  jointsDalle:
+  - {x: 0.64, y: 0, z: 1, w: 0}
+  - {x: 0.64, y: 0, z: 0, w: 0.64}
+  - {x: 0, y: 0.64, z: 0, w: 1}
+  - {x: 0, y: 0.64, z: -0.64, w: 0}
+  - {x: -0.64, y: 0, z: -1, w: 0}
+  - {x: -0.64, y: 0, z: 0, w: -0.64}
+  - {x: 0, y: -0.64, z: 0, w: -1}
+  - {x: 0, y: -0.64, z: 0.64, w: 0}
+  hauteurJoints: 0.02
   porteDouble: {fileID: 8623386928934916160, guid: b9e009ce17b513f4e90b946d6b2861e6, type: 3}
   demiLargeurBattants: 1.22
   hauteurJambages: 2.5
