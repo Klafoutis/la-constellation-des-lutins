@@ -7,7 +7,6 @@ using UnityEngine;
 // quand tous ses braseros invocateurs sont éteints et tous les ennemis morts.
 public class BraseroInvocateur : MonoBehaviour, IDamageable, ICible
 {
-    [SerializeField] float vieMax = 60f;
     [SerializeField] Ennemi elementaire;
     [Tooltip("Temps entre deux apparitions (s)")]
     [SerializeField] float intervalle = 5f;
@@ -20,7 +19,7 @@ public class BraseroInvocateur : MonoBehaviour, IDamageable, ICible
     [SerializeField] Light lumiere;
 
     Salle salle;
-    float vie, prochain;
+    float prochain;
     bool eteint, demarre;
     readonly List<Ennemi> vivants = new List<Ennemi>();
 
@@ -32,11 +31,6 @@ public class BraseroInvocateur : MonoBehaviour, IDamageable, ICible
     static readonly Vector2Int[] CasesBrisure = { new Vector2Int(0, 0), new Vector2Int(0, 0), new Vector2Int(3, 0), new Vector2Int(3, 0), new Vector2Int(7, 2) };
 
     void OnDisable() => Cibles.Retirer(this);
-
-    void Awake()
-    {
-        vie = vieMax;
-    }
 
     // La salle est ajoutée par le générateur après la pose du décor : on s'y inscrit dès qu'elle existe.
     void Update()
@@ -72,24 +66,11 @@ public class BraseroInvocateur : MonoBehaviour, IDamageable, ICible
         if (t != null) t.localScale = taille;
     }
 
+    // Pas de points de vie : le premier coup l'éteint, sans chiffre de dégâts.
     public void TakeHit(float damage, PlayerStats attacker)
     {
         if (eteint || damage <= 0f) return;
-        vie -= damage;
-        NombreDeDegats.Afficher(transform.position + Vector3.up * 1.6f, damage, NombreDeDegats.CouleurCoup);
-        if (vie <= 0f) Eteindre();
-        else if (modele != null) StartCoroutine(Secousse());
-    }
-
-    IEnumerator Secousse()
-    {
-        Vector3 p = modele.localPosition;
-        for (float t = 0f; t < 0.15f; t += Time.deltaTime)
-        {
-            modele.localPosition = p + Random.insideUnitSphere * 0.05f;
-            yield return null;
-        }
-        modele.localPosition = p;
+        Eteindre();
     }
 
     void Eteindre()

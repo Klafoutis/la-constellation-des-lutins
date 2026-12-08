@@ -475,7 +475,9 @@ public class GenerateurEtage : MonoBehaviour
     // porte d'entrée, colonnes, braseros, tapis, statues) est tourné pour que la sortie soit du côté du cap.
     // Les lutins arrivent devant la grande porte, au fond du hall.
     static readonly RectInt RectHall = new RectInt(-8, -15, 16, 16);
-    static readonly Vector3 CentreHall = new Vector3(0f, 0f, -7f);
+    // Centre du décor : décalé d'un demi-mètre pour que le tapis arrive au milieu de la porte de sortie
+    // (3 cases, centrée sur une demi-case alors que le hall a une largeur paire).
+    Vector3 CentreHall => cap == Vector2Int.up ? new Vector3(0.5f, 0f, -7f) : new Vector3(0f, 0f, -6.5f);
 
     Espace Depart()
     {
