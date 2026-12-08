@@ -71,6 +71,23 @@ public class HabillageEtage : ScriptableObject
     [Range(0f, 1f)] public float chanceLierre = 0.4f;
     public Vector2 echellePlantes = new Vector2(0.8f, 1.35f);
 
+    [Header("Abandon : racines, mousse sur les murs, herbes dans les joints des dalles")]
+    [Tooltip("Racines qui sortent du mur et rampent sur le sol (origine au pied du mur, vers +z)")]
+    public List<Piece> racines = new List<Piece>();
+    [Range(0f, 1f)] public float chanceRacine = 0.25f;
+    [Tooltip("Mousse plaquée au bas des murs (origine au pied du mur, face vers +z)")]
+    public List<Piece> moussesMurales = new List<Piece>();
+    [Range(0f, 1f)] public float chanceMousseMurale = 0.45f;
+    [Tooltip("Mousse sur le dessus des murs, qui retombe sur les faces (murs bas surtout : vus d'en haut)")]
+    public List<Piece> moussesCrete = new List<Piece>();
+    [Range(0f, 1f)] public float chanceMousseCrete = 0.4f;
+    [Tooltip("Herbes courtes le long d'un joint de dalles (modèle de 1 m le long de x)")]
+    public List<Piece> herbesFissures = new List<Piece>();
+    [Tooltip("Part des dalles dont les rainures ont des herbes")]
+    [Range(0f, 1f)] public float densiteFissures = 0.35f;
+    [Tooltip("Hauteur du fond des rainures dans le mesh des dalles : les herbes suivent les arêtes à cette hauteur")]
+    public float hauteurJoints = 0.02f;
+
     [Header("Portes")]
     [Tooltip("Modèle de porte double : enfants « Battant G » (charnière à gauche) et « Battant D », pivots aux charnières, " +
              "fermés le long de x, s'ouvrant vers +z (menu « Monde > Créer ou compléter l'habillage de l'étage 1 »)")]
@@ -288,6 +305,7 @@ public class HabillageEtage : ScriptableObject
             if (p != null) Poser(p, go, "Module", new Vector3(x, hDessin * 0.5f, 0f), new Vector3(seg, hDessin, epaisseurVisuelle), Quaternion.identity, false);
             if (!torches) continue;
             PiedDeMur(go, origine, i, x, seg, dedans);
+            Racine(go, origine, i, x, seg, dedans);
             bool decorIci = false;
             // Mur coupé (côté caméra) : la torche existe toujours, seule sa lumière reste (le mur est coupé pour
             // qu'on voie le jeu, pas parce qu'il n'y a rien dessus).
@@ -295,19 +313,27 @@ public class HabillageEtage : ScriptableObject
             {
                 if (i % 2 == 0 && torche.modele != null) LumiereTorche(go, x, dedans);
                 else Lierre(go, origine, i, x, seg, dedans); // coupé avec le mur, comme le reste
+                MousseMurale(go, origine, i, x, seg, dedans);
                 continue;
             }
-            if (bas || hauteur < GenerateurEtage.MurHaut - 0.01f) continue;
+            if (bas || hauteur < GenerateurEtage.MurHaut - 0.01f) { MousseMurale(go, origine, i, x, seg, dedans); continue; }
             // Une torche un module sur deux (en commençant par le premier), sinon peut-être un décor.
+            DecorMural decor = null;
             if (i % 2 == 0 && torche.modele != null) PoserTorche(go, x, dedans);
             else if (decorsMuraux.Count > 0 && Hasard(Mathf.RoundToInt(origine.x) + i, Mathf.RoundToInt(origine.z) + i, 5) < chanceDecor)
             {
-                var d = TirerDecor(Hasard(Mathf.RoundToInt(origine.x) - i, Mathf.RoundToInt(origine.z) + 3 * i, 6));
-                if (d != null) { ContreLeMur(d, go, "Decor mural", x, dedans); decorIci = true; }
+                decor = TirerDecor(Hasard(Mathf.RoundToInt(origine.x) - i, Mathf.RoundToInt(origine.z) + 3 * i, 6));
+                if (decor != null) { ContreLeMur(decor, go, "Decor mural", x, dedans); decorIci = true; }
             }
             if (!decorIci && i % 2 == 1) Lierre(go, origine, i, x, seg, dedans);
+            // Pas de mousse derrière un meuble posé au sol contre le mur (étagère) : elle le traverserait.
+            if (decor == null || decor.hauteur > 0.5f) MousseMurale(go, origine, i, x, seg, dedans);
         }
         if (coupe) Couper(go.gameObject, hauteur, longueur);
+        // Mousse sur le dessus du mur, posée après la coupe (sinon coupée avec lui) : sur l'arase des murs bas.
+        if (torches && moussesCrete.Count > 0)
+            for (int i = 0; i < n; i++)
+                MousseCrete(go, origine, i, -longueur * 0.5f + seg * (i + 0.5f), seg, hauteur + (coupe && arase != null ? 0.02f : 0f), dedans);
         return go.gameObject;
     }
 
@@ -343,6 +369,55 @@ public class HabillageEtage : ScriptableObject
         env.localPosition = new Vector3(x + dx, GenerateurEtage.MurHaut - 0.02f, 0f) + dedans * (epaisseurVisuelle * 0.5f);
     }
 
+    // Racines qui sortent du mur et rampent vers l'intérieur.
+    void Racine(Transform mur, Vector3 origine, int i, float x, float seg, Vector3 dedans)
+    {
+        if (racines.Count == 0) return;
+        int ox = Mathf.RoundToInt(origine.x), oz = Mathf.RoundToInt(origine.z);
+        if (Hasard(ox + i * 5, oz - i * 9, 50) >= chanceRacine) return;
+        var p = Tirer(racines, Hasard(ox - i * 7, oz + i, 51));
+        if (p == null) return;
+        float dx = (Hasard(ox + i, oz - i * 3, 52) - 0.5f) * seg * 0.6f;
+        var env = Envelopper(p.modele, mur, "Racine");
+        env.localRotation = Quaternion.LookRotation(dedans);
+        float e = Mathf.Lerp(0.85f, 1.2f, Hasard(ox - 2, oz + i, 53));
+        env.localScale = Vector3.one * e;
+        env.localPosition = new Vector3(x + dx, 0f, 0f) + dedans * (epaisseurVisuelle * 0.5f);
+    }
+
+    // Mousse humide plaquée au bas du mur.
+    void MousseMurale(Transform mur, Vector3 origine, int i, float x, float seg, Vector3 dedans)
+    {
+        if (moussesMurales.Count == 0) return;
+        int ox = Mathf.RoundToInt(origine.x), oz = Mathf.RoundToInt(origine.z);
+        if (Hasard(ox - i * 11, oz + i * 3, 55) >= chanceMousseMurale) return;
+        var p = Tirer(moussesMurales, Hasard(ox + i * 2, oz - i, 56));
+        if (p == null) return;
+        float dx = (Hasard(ox - i, oz + i * 5, 57) - 0.5f) * seg * 0.5f;
+        var env = Envelopper(p.modele, mur, "Mousse murale");
+        env.localRotation = Quaternion.LookRotation(dedans);
+        float e = Mathf.Lerp(0.8f, 1.25f, Hasard(ox + 3, oz - i, 58));
+        env.localScale = new Vector3(e * Mathf.Min(1.4f, seg / 1.6f), e, 1f);
+        env.localPosition = new Vector3(x + dx, 0f, 0f) + dedans * (epaisseurVisuelle * 0.5f);
+    }
+
+    // Mousse sur le dessus du mur (y : dessus du mur dans le repère du mur). Même tirage pour un mur haut et son
+    // double bas (mur qui s'abaisse) : la mousse descend avec lui.
+    void MousseCrete(Transform mur, Vector3 origine, int i, float x, float seg, float y, Vector3 dedans)
+    {
+        int ox = Mathf.RoundToInt(origine.x), oz = Mathf.RoundToInt(origine.z);
+        if (Hasard(ox + i * 17, oz + i * 13, 60) >= chanceMousseCrete) return;
+        var p = Tirer(moussesCrete, Hasard(ox - i * 5, oz - i * 7, 61));
+        if (p == null) return;
+        float dx = (Hasard(ox + i * 3, oz + i, 62) - 0.5f) * seg * 0.4f;
+        var env = Envelopper(p.modele, mur, "Mousse de crete");
+        env.localRotation = Quaternion.LookRotation(dedans);
+        float e = Mathf.Lerp(0.85f, 1.3f, Hasard(ox - 5, oz + i, 63));
+        // Le modèle est fait pour un mur de 0,4 m d'épaisseur (le long de z).
+        env.localScale = new Vector3(e * Mathf.Min(1f, seg / 1.8f), e, epaisseurVisuelle / 0.4f);
+        env.localPosition = new Vector3(x + dx, y, 0f);
+    }
+
     void Plante(Piece p, Transform parent, Vector3 pos, float u, string nom)
     {
         var env = Envelopper(p.modele, parent, nom);
@@ -355,10 +430,10 @@ public class HabillageEtage : ScriptableObject
     // ce qui est posé au sol. Rangées dans « Vegetation », à côté du sol.
     public void SemerSol(Transform cube)
     {
-        if (plantesSol.Count == 0 || densiteSol <= 0f) return;
         float w = cube.localScale.x, h = cube.localScale.z;
-        int n = Mathf.RoundToInt(w * h * densiteSol);
-        if (n <= 0 || w < 2.5f || h < 2.5f) return;
+        int n = plantesSol.Count > 0 && w >= 2.5f && h >= 2.5f ? Mathf.RoundToInt(w * h * densiteSol) : 0;
+        bool fissures = herbesFissures.Count > 0 && densiteFissures > 0f && dalles.Count > 0;
+        if (n <= 0 && !fissures) return;
         var t = new GameObject("Vegetation").transform;
         t.SetParent(cube.parent, false);
         t.localPosition = cube.localPosition + new Vector3(0f, cube.localScale.y * 0.5f, 0f);
@@ -373,8 +448,131 @@ public class HabillageEtage : ScriptableObject
             var monde = t.TransformPoint(pos);
             if (Gene(obstacles, monde, 0.5f, 0.5f)) continue;
             var p = Tirer(plantesSol, Hasard(ox + k, oz + k * 3, 42));
-            if (p != null) Plante(p, t, pos, Hasard(ox - k, oz - k, 43), "Plante");
+            if (p == null) continue;
+            // Herbes, fleurs : elles sortent d'une rainure entre deux pierres (la plus proche), pas du milieu d'une
+            // pierre. Les plaques de mousse restent où elles tombent.
+            if (!p.modele.name.StartsWith("Mousse") && DansUneRainure(cube, t, ref pos) && Gene(obstacles, t.TransformPoint(pos), 0.5f, 0.5f)) continue;
+            Plante(p, t, pos, Hasard(ox - k, oz - k, 43), "Plante");
         }
+        if (fissures) SemerFissures(cube, t, obstacles);
+    }
+
+    // Herbes dans les vraies rainures des dalles (lues dans le mesh de chaque modèle de dalle, cassées comprises) :
+    // sur une partie des dalles, une à trois rainures qui se touchent (l'herbe suit le réseau de fissures), loin
+    // de ce qui est posé au sol. Les dalles qui ont déjà des herbes (modèle « weeds ») restent telles quelles.
+    void SemerFissures(Transform cube, Transform t, List<Bounds> obstacles)
+    {
+        foreach (Transform conteneur in cube.parent)
+        {
+            if (conteneur.name != "Dalles" || Mathf.Abs(conteneur.localPosition.x - cube.localPosition.x) > 0.01f || Mathf.Abs(conteneur.localPosition.z - cube.localPosition.z) > 0.01f) continue;
+            foreach (Transform dalle in conteneur)
+            {
+                var mf = dalle.GetComponentInChildren<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null || mf.sharedMesh.name.ToLower().Contains("weed")) continue;
+                var joints = Rainures(mf.sharedMesh);
+                if (joints.Count == 0) continue;
+                var c = dalle.position;
+                int hx = Mathf.RoundToInt(c.x * 4f), hz = Mathf.RoundToInt(c.z * 4f);
+                if (Hasard(hx, hz, 70) >= densiteFissures) continue;
+                var choisis = new List<int> { (int)(Hasard(hx, hz, 71) * joints.Count) % joints.Count };
+                int nombre = 1 + (int)(Hasard(hx, hz, 72) * 3f);
+                // Rainures voisines : celles qui touchent une rainure déjà choisie.
+                for (int essai = 0; choisis.Count < nombre && essai < joints.Count; essai++)
+                {
+                    int i = (choisis[0] + 1 + (int)(Hasard(hx + essai, hz, 78) * joints.Count)) % joints.Count;
+                    if (choisis.Contains(i)) continue;
+                    foreach (int ch in choisis)
+                        if (Touche(joints[i], joints[ch])) { choisis.Add(i); break; }
+                }
+                for (int k = 0; k < choisis.Count; k++)
+                {
+                    var j = joints[choisis[k]];
+                    var a = t.InverseTransformPoint(mf.transform.TransformPoint(j.a));
+                    var b = t.InverseTransformPoint(mf.transform.TransformPoint(j.b));
+                    var d = b - a; d.y = 0f;
+                    float longueur = d.magnitude;
+                    if (longueur < 0.05f) continue;
+                    int s = hx * 7 + k, s2 = hz * 3 - k;
+                    float part = Mathf.Lerp(0.55f, 1f, Hasard(s, s2, 73)), glisse = (Hasard(s, s2, 74) - 0.5f) * (1f - part);
+                    var pos = (a + b) * 0.5f + d * glisse;
+                    if (Gene(obstacles, t.TransformPoint(pos), 0.3f, 0.3f)) continue;
+                    var p = Tirer(herbesFissures, Hasard(s, s2, 75));
+                    if (p == null) continue;
+                    var env = Envelopper(p.modele, t, "Fissure");
+                    // Dans un sens ou dans l'autre le long de la rainure (le modèle n'est pas symétrique).
+                    env.localRotation = Quaternion.FromToRotation(Vector3.right, (Hasard(s, s2, 76) < 0.5f ? -d : d) / longueur);
+                    float e = Mathf.Lerp(0.85f, 1.2f, Hasard(s, s2, 77));
+                    env.localScale = new Vector3(longueur * part, e, e);
+                    env.localPosition = pos;
+                }
+            }
+        }
+    }
+
+    // Ramène pos (repère de t) au point le plus proche d'une rainure des dalles de ce sol, à moins de 0,8 m.
+    bool DansUneRainure(Transform cube, Transform t, ref Vector3 pos)
+    {
+        var monde = t.TransformPoint(pos);
+        float meilleur = 0.8f * 0.8f;
+        Vector3 trouve = Vector3.zero;
+        bool ok = false;
+        foreach (Transform conteneur in cube.parent)
+        {
+            if (conteneur.name != "Dalles" || Mathf.Abs(conteneur.localPosition.x - cube.localPosition.x) > 0.01f || Mathf.Abs(conteneur.localPosition.z - cube.localPosition.z) > 0.01f) continue;
+            foreach (Transform dalle in conteneur)
+            {
+                if ((dalle.position - monde).sqrMagnitude > 9f) continue; // dalles de 2 m : seulement les voisines
+                var mf = dalle.GetComponentInChildren<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                foreach (var r in Rainures(mf.sharedMesh))
+                {
+                    var a = mf.transform.TransformPoint(r.a);
+                    var b = mf.transform.TransformPoint(r.b);
+                    var ab = b - a;
+                    var q = a + ab * Mathf.Clamp01(Vector3.Dot(monde - a, ab) / Mathf.Max(1e-4f, ab.sqrMagnitude));
+                    var dq = q - monde; dq.y = 0f;
+                    if (dq.sqrMagnitude < meilleur) { meilleur = dq.sqrMagnitude; trouve = q; ok = true; }
+                }
+            }
+        }
+        if (ok) pos = t.InverseTransformPoint(trouve);
+        return ok;
+    }
+
+    struct Rainure { public Vector3 a, b; }
+
+    static bool Touche(Rainure r, Rainure s)
+    {
+        const float e = 0.03f;
+        return (r.a - s.a).sqrMagnitude < e * e || (r.a - s.b).sqrMagnitude < e * e || (r.b - s.a).sqrMagnitude < e * e || (r.b - s.b).sqrMagnitude < e * e;
+    }
+
+    static readonly Dictionary<Mesh, List<Rainure>> rainures = new Dictionary<Mesh, List<Rainure>>();
+
+    // Fond des rainures d'un modèle de dalle (repère du mesh) : arêtes dont les deux bouts sont au fond d'une
+    // rainure (hauteurJoints, à 8 mm près) et assez longues. Mesh en Read/Write (sinon : aucune).
+    List<Rainure> Rainures(Mesh m)
+    {
+        if (rainures.TryGetValue(m, out var l)) return l;
+        l = new List<Rainure>();
+        rainures[m] = l;
+        if (!m.isReadable) return l;
+        var v = m.vertices;
+        var tri = m.triangles;
+        bool Fond(Vector3 p) => Mathf.Abs(p.y - hauteurJoints) < 0.008f;
+        for (int i = 0; i < tri.Length; i += 3)
+            for (int k = 0; k < 3; k++)
+            {
+                Vector3 a = v[tri[i + k]], b = v[tri[i + (k + 1) % 3]];
+                if (!Fond(a) || !Fond(b)) continue;
+                if (new Vector2(a.x - b.x, a.z - b.z).sqrMagnitude < 0.15f * 0.15f) continue;
+                var r = new Rainure { a = a, b = b };
+                bool deja = false;
+                foreach (var o in l)
+                    if (((o.a - a).sqrMagnitude < 1e-4f && (o.b - b).sqrMagnitude < 1e-4f) || ((o.a - b).sqrMagnitude < 1e-4f && (o.b - a).sqrMagnitude < 1e-4f)) { deja = true; break; }
+                if (!deja) l.Add(r);
+            }
+        return l;
     }
 
     Transform ContreLeMur(DecorMural d, Transform mur, string nom, float x, Vector3 dedans)
