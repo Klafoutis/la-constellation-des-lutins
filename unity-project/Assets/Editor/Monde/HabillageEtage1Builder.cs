@@ -146,6 +146,23 @@ public static class HabillageEtage1Builder
             if (h.lierres.Count == 0) h.lierres = L(v.lierres);
             change = true;
         }
+        bool rideaux = h.lierres.Exists(p => p.modele != null && p.modele.name.StartsWith("Lierre_Rideau"));
+        if (h.racines.Count == 0 || h.moussesMurales.Count == 0 || h.moussesCrete.Count == 0 || h.herbesFissures.Count == 0 || !rideaux)
+        {
+            var a = VegetationBuilder.CreerAbandon();
+            List<HabillageEtage.Piece> Liste(List<GameObject> l, float poids)
+            {
+                var r = new List<HabillageEtage.Piece>();
+                foreach (var g in l) r.Add(new HabillageEtage.Piece { modele = g, poids = poids, vegetal = true });
+                return r;
+            }
+            if (h.racines.Count == 0) h.racines = Liste(a.racines, 1f);
+            if (h.moussesMurales.Count == 0) h.moussesMurales = Liste(a.moussesMurales, 1f);
+            if (h.moussesCrete.Count == 0) h.moussesCrete = Liste(a.moussesCrete, 1f);
+            if (h.herbesFissures.Count == 0) h.herbesFissures = Liste(a.fissures, 1f);
+            if (!rideaux) h.lierres.AddRange(Liste(a.lierresRideau, 0.7f));
+            change = true;
+        }
         if (h.materiauFlamme == null)
         {
             const string chemin = "Assets/Materials/Monde/Flamme.mat";
