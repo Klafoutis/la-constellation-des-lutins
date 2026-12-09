@@ -211,7 +211,7 @@ public class HabillageEtage : ScriptableObject
         int n = 0;
         foreach (var conteneur in espace.GetComponentsInChildren<Transform>(true))
         {
-            if (conteneur.name != "Dalles") continue;
+            if (conteneur == null || conteneur.name != "Dalles") continue; // null : dalle remplacée juste avant
             var sol = conteneur.parent;
             var obstacles = new List<Bounds>();
             foreach (var r in espace.GetComponentsInChildren<Renderer>(true))
