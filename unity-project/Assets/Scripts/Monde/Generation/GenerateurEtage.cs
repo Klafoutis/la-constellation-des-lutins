@@ -471,25 +471,50 @@ public class GenerateurEtage : MonoBehaviour
         }
     }
 
-    // Hall d'entrée (16 × 16 m, sans combat), ouvert vers le cap. Son décor (BanqueSalles.decorDepart : grande
-    // porte d'entrée, colonnes, braseros, tapis, statues) est tourné pour que la sortie soit du côté du cap.
-    // Les lutins arrivent devant la grande porte, au fond du hall.
-    static readonly RectInt RectHall = new RectInt(-8, -15, 16, 16);
+    // Hall d'entrée (sans combat, carré de BanqueSalles.tailleHall m : 16 à l'étage 1, plus petit à l'étage 2), ouvert
+    // vers le cap. Son décor (BanqueSalles.decorDepart : grande porte d'entrée de l'étage 1, escalier d'arrivée de
+    // l'étage 2…) est tourné pour que la sortie soit du côté du cap. Les lutins arrivent au fond du hall.
+    // Le hall finit en z = 1 (comme le hall de 16 m : -15 à 1).
+    int CoteHall => banque != null ? Mathf.Max(6, banque.tailleHall / 2 * 2) : 16;
+    RectInt RectHall => new RectInt(-CoteHall / 2, 1 - CoteHall, CoteHall, CoteHall);
     // Centre du décor : décalé d'un demi-mètre pour que le tapis arrive au milieu de la porte de sortie
     // (3 cases, centrée sur une demi-case alors que le hall a une largeur paire).
-    Vector3 CentreHall => cap == Vector2Int.up ? new Vector3(0.5f, 0f, -7f) : new Vector3(0f, 0f, -6.5f);
+    Vector3 CentreHall => cap == Vector2Int.up ? new Vector3(0.5f, 0f, 1f - CoteHall / 2f) : new Vector3(0f, 0f, 1.5f - CoteHall / 2f);
 
     Espace Depart()
     {
         var d = new Espace { type = ZoneEtage.Type.Depart };
         d.rects.Add(RectHall);
-        d.passages.Add(cap == Vector2Int.up ? new PorteGen(new Vector2Int(-1, 0), Vector2Int.up) : new PorteGen(new Vector2Int(7, -8), Vector2Int.right));
+        d.passages.Add(cap == Vector2Int.up ? new PorteGen(new Vector2Int(-1, 0), Vector2Int.up)
+                                            : new PorteGen(new Vector2Int(RectHall.xMax - 1, RectHall.yMin + CoteHall / 2 - 1), Vector2Int.right));
         d.Cases();
         return d;
     }
 
-    Quaternion RotationHall => Quaternion.Euler(0f, cap == Vector2Int.up ? 0f : 90f, 0f);
-    Vector3 ApparitionHall => CentreHall + RotationHall * new Vector3(0f, 0.1f, -4.5f);
+    // Sol du hall percé du trou de l'escalier d'arrivée (BanqueSalles.trouHall, repère du décor de départ) :
+    // le rectangle r moins le trou, en au plus 4 morceaux.
+    List<RectInt> SansTrouHall(RectInt r)
+    {
+        var l = new List<RectInt>();
+        var tr = banque.trouHall;
+        if (tr.width <= 0f || tr.height <= 0f) { l.Add(r); return l; }
+        var a = CentreHall + RotationHall * new Vector3(tr.xMin, 0f, tr.yMin);
+        var b = CentreHall + RotationHall * new Vector3(tr.xMax, 0f, tr.yMax);
+        int x0 = Mathf.RoundToInt(Mathf.Min(a.x, b.x)), x1 = Mathf.RoundToInt(Mathf.Max(a.x, b.x));
+        int z0 = Mathf.RoundToInt(Mathf.Min(a.z, b.z)), z1 = Mathf.RoundToInt(Mathf.Max(a.z, b.z));
+        x0 = Mathf.Max(x0, r.xMin); x1 = Mathf.Min(x1, r.xMax); z0 = Mathf.Max(z0, r.yMin); z1 = Mathf.Min(z1, r.yMax);
+        if (x0 >= x1 || z0 >= z1) { l.Add(r); return l; }
+        if (z0 > r.yMin) l.Add(new RectInt(r.xMin, r.yMin, r.width, z0 - r.yMin));
+        if (z1 < r.yMax) l.Add(new RectInt(r.xMin, z1, r.width, r.yMax - z1));
+        if (x0 > r.xMin) l.Add(new RectInt(r.xMin, z0, x0 - r.xMin, z1 - z0));
+        if (x1 < r.xMax) l.Add(new RectInt(x1, z0, r.xMax - x1, z1 - z0));
+        return l;
+    }
+
+    Quaternion RotationHall =>Quaternion.Euler(0f, cap == Vector2Int.up ? 0f : 90f, 0f);
+    // Au fond du hall, ou juste devant le trou de l'escalier d'arrivée s'il y en a un.
+    Vector3 ApparitionHall => CentreHall + RotationHall * new Vector3(0f, 0.1f,
+        banque != null && banque.trouHall.height > 0f ? banque.trouHall.yMax + 1.5f : -(CoteHall / 2f - 3.5f));
 
     void Melanger<T>(List<T> l)
     {
@@ -714,11 +739,12 @@ public class GenerateurEtage : MonoBehaviour
     {
         var t = new GameObject(nom).transform;
         t.SetParent(racine, false);
-        foreach (var r in e.rects)
-        {
-            var sol = Cube("Sol", t, Monde(r.center, -0.1f), new Vector3(r.width, 0.2f, r.height), banque.sol, true);
-            if (e.type == ZoneEtage.Type.FaussePorte) Destroy(sol.GetComponent<Collider>());
-        }
+        foreach (var r0 in e.rects)
+            foreach (var r in e.type == ZoneEtage.Type.Depart ? SansTrouHall(r0) : new List<RectInt> { r0 })
+            {
+                var sol = Cube("Sol", t, Monde(r.center, -0.1f), new Vector3(r.width, 0.2f, r.height), banque.sol, true);
+                if (e.type == ZoneEtage.Type.FaussePorte) Destroy(sol.GetComponent<Collider>());
+            }
         if (e.type == ZoneEtage.Type.FaussePorte) ConstruireNoir(t, e);
         if (e.type == ZoneEtage.Type.Depart && banque.decorDepart != null)
         {

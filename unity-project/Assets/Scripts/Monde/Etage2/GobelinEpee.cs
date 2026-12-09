@@ -137,6 +137,7 @@ public class GobelinEpee : Ennemi
         {
             var lutin = touches[i].GetComponentInParent<PlayerStats>();
             if (lutin == null || lutin.IsDead || !dejaTouches.Add(lutin)) continue;
+            if (!lutin.IsInvincible) ImpactsGobelins.CoupEpee(lutin.transform.position + Vector3.up * 0.6f);
             lutin.TakeDamage(d, transform.position); // ignoré pendant l'esquive
         }
     }

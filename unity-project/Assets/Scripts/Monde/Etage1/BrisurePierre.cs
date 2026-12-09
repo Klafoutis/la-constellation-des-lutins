@@ -30,7 +30,15 @@ public class BrisurePierre : MonoBehaviour
         Briser(racine, force, () => cases[Random.Range(0, cases.Length)]);
     }
 
-    static void Briser(GameObject racine, float force, System.Func<Vector2Int> tirerCase)
+    // Même brisure pour un décor qui n'est pas peint avec la palette (packs KayKit) : les morceaux prennent
+    // les cases demandées de « paletteDefaut » (Palette.mat).
+    public static void Briser(GameObject racine, Vector2Int[] cases, float force, Material paletteDefaut)
+    {
+        if (cases == null || cases.Length == 0) cases = new[] { CasePierre, CasePierreSombre };
+        Briser(racine, force, () => cases[Random.Range(0, cases.Length)], paletteDefaut);
+    }
+
+    static void Briser(GameObject racine, float force, System.Func<Vector2Int> tirerCase, Material paletteDefaut = null)
     {
         Material palette = null;
         var boites = new List<Bounds>();
@@ -42,6 +50,7 @@ public class BrisurePierre : MonoBehaviour
             if (r.bounds.size.sqrMagnitude > 0.0004f) boites.Add(r.bounds);
             r.enabled = false;
         }
+        if (palette == null) palette = paletteDefaut;
         if (palette == null || boites.Count == 0) return;
         var tout = boites[0];
         foreach (var b in boites) tout.Encapsulate(b);
