@@ -2,8 +2,10 @@
 import bpy, bmesh, math, random
 from mathutils import Vector, Matrix, Euler
 
-KIT = "C:/Cours/la-constellation-des-lutins/unity-project/Assets/ThirdParty/KayKit_Dungeon/"
-TEX = "C:/Cours/la-constellation-des-lutins/unity-project/Assets/Modeles/palette_lutins.png"  # KayKit + nos teintes
+import os as _os
+RACINE = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+KIT = RACINE + "/unity-project/Assets/ThirdParty/KayKit_Dungeon/"
+TEX = _os.environ.get("PALETTE_LUTINS") or RACINE + "/unity-project/Assets/Modeles/palette_lutins.png"  # KayKit + nos teintes
 
 # Cases de la palette (colonne, ligne) : 8 x 4 cases de 128 x 256 px, dégradé clair en haut, sombre en bas.
 PIERRE = (1, 0)        # gris bleuté des murs
@@ -210,7 +212,8 @@ def mousse(ob, graine=1, seuil=0.6, case=MOUSSE, echelle=3.0, aire_max=0.006):
 def apercu(chemin, cible=None, taille=420, yaw=45, pitch=40, vues=1, marge=1.15, cadre=None):
     sc = bpy.context.scene
     sc.render.engine = 'BLENDER_EEVEE'
-    sc.eevee.use_gtao = True; sc.eevee.gtao_distance = 0.3
+    if hasattr(sc.eevee, "use_gtao"): sc.eevee.use_gtao = True
+    if hasattr(sc.eevee, "gtao_distance"): sc.eevee.gtao_distance = 0.3
     sc.view_settings.view_transform = 'Standard'
     sc.render.resolution_x = taille * vues
     sc.render.resolution_y = taille
@@ -243,7 +246,8 @@ def apercu(chemin, cible=None, taille=420, yaw=45, pitch=40, vues=1, marge=1.15,
         p = math.radians(pitch)
         # repère Blender : la caméra du jeu regarde vers +x +z Unity = +x +y Blender, depuis -x -y
         d = Vector((math.sin(y) * math.cos(p), math.cos(y) * math.cos(p), math.sin(p)))
-        cam.location = centre - Vector((d.x, d.y, -d.z)) * 10
+        cam.location = centre - Vector((d.x, d.y, -d.z)) * max(10, rayon * 3)
+        cam.data.clip_end = max(100, rayon * 8)
         cam.rotation_euler = (-(cam.location - centre)).to_track_quat('-Z', 'Y').to_euler()
         sc.camera = cam
         sc.render.resolution_x = taille
@@ -418,8 +422,11 @@ def chaine(points, rayons, seg=8):
 def lisser(ob, angle=50):
     """Ombrage lissé (aucun triangle en plus) ; les arêtes plus vives que l'angle restent nettes."""
     for p in ob.data.polygons: p.use_smooth = True
-    ob.data.use_auto_smooth = True
-    ob.data.auto_smooth_angle = math.radians(angle)
+    if hasattr(ob.data, "use_auto_smooth"):                     # Blender 3
+        ob.data.use_auto_smooth = True
+        ob.data.auto_smooth_angle = math.radians(angle)
+    else:                                                     # Blender 4.1+ : arêtes vives marquées par l'angle
+        ob.data.set_sharp_from_angle(angle=math.radians(angle))
 
 
 # ---------- Modélisation par pièces propres (ombrage lissé) ----------
@@ -795,3 +802,10 @@ def mousse_nappes(cible, nappes, graine=1, epaisseur=0.014, case=MOUSSE, boite=N
     else: lisser(ob, 70)
     peindre(ob, case, clair=0.3, sombre=0.95)
     return ob
+
+
+def sauver_blend(chemin):
+    """Fichier .blend autonome : sans les murs d'aperçu, palette empaquetée dedans."""
+    for o in [o for o in bpy.context.scene.objects if o.name.startswith("Contexte")]: bpy.data.objects.remove(o)
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=chemin, compress=True)
