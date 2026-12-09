@@ -14,6 +14,7 @@ Shader "Monde/Palette"
         _Glossiness ("Smoothness", Range(0, 1)) = 0.5
         [Gamma] _Metallic ("Metallic", Range(0, 1)) = 0
         _EmissionColor ("Emission", Color) = (0, 0, 0, 1)
+        _Lueur ("Lueur (émission = couleur de la palette x)", Range(0, 4)) = 0
         [ToggleOff] _SpecularHighlights ("Specular Highlights", Float) = 1
         [ToggleOff] _GlossyReflections ("Reflections", Float) = 1
     }
@@ -35,6 +36,7 @@ Shader "Monde/Palette"
         half _Glossiness;
         half _Metallic;
         half4 _EmissionColor;
+        half _Lueur;
 
         struct Input { float2 uv_MainTex; };
 
@@ -46,7 +48,7 @@ Shader "Monde/Palette"
             o.Smoothness = _Glossiness;
             o.Alpha = c.a;
             #if defined(_EMISSION)
-            o.Emission = _EmissionColor.rgb;
+            o.Emission = _EmissionColor.rgb + c.rgb * _Lueur;
             #endif
         }
 

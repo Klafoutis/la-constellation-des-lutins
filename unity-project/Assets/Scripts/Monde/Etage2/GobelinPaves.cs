@@ -30,10 +30,16 @@ public class GobelinPaves : Ennemi
     [SerializeField] float multiplicateurBalayage = 0.8f;
     [Tooltip("Bras (enfants) : se lèvent pendant l'annonce et s'abattent au balayage")]
     [SerializeField] Transform brasGauche, brasDroit;
+    [Tooltip("Modèle animé : reçoit Mode (0 = lancer, 1 = balayage) ; les clips d'annonce et d'attaque en dépendent")]
+    [SerializeField] Animator animator;
+    [Tooltip("Délai avant que le pavé apparaisse dans la main pendant l'annonce (le temps de se pencher)")]
+    [SerializeField] float delaiPaveEnMain = 0.45f;
 
     Mode mode;
     float animBras; // 0 = bras baissés, 1 = levés
     Quaternion reposGauche, reposDroit;
+    float tempsAnnonce;
+    static readonly int ModeId = Animator.StringToHash("Mode");
 
     void Reset()
     {
@@ -63,6 +69,7 @@ public class GobelinPaves : Ennemi
     protected override bool PeutAttaquer(Vector3 versCible)
     {
         mode = versCible.magnitude < porteeBras ? Mode.Balayage : Mode.Lancer;
+        if (animator != null) animator.SetInteger(ModeId, (int)mode);
         return true;
     }
 
@@ -102,6 +109,7 @@ public class GobelinPaves : Ennemi
         var m = LutinsManager.Instance;
         if (m == null) return;
         LutinCamera.Shake(0.15f);
+        ImpactsGobelins.Balayage(transform.position, transform.forward, porteeBras, angleBalayage);
         foreach (var p in m.Players)
         {
             if (p == null || p.IsDead || p.IsInvincible) continue;
@@ -116,9 +124,10 @@ public class GobelinPaves : Ennemi
     void MettreAJourVisuel()
     {
         bool prepare = phase == Phase.Preparation;
+        tempsAnnonce = prepare ? tempsAnnonce + Time.deltaTime : 0f;
         if (paveEnMain != null)
         {
-            bool montrer = prepare && mode == Mode.Lancer;
+            bool montrer = prepare && mode == Mode.Lancer && tempsAnnonce >= (animator != null ? delaiPaveEnMain : 0f);
             if (paveEnMain.gameObject.activeSelf != montrer) paveEnMain.gameObject.SetActive(montrer);
         }
         float voulu = prepare ? 1f : 0f;

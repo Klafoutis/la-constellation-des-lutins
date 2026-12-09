@@ -33,8 +33,9 @@ public static class DemoBuilder
         foreach (var o in Object.FindObjectsByType<ObjetAuSol>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             Object.DestroyImmediate(o.gameObject);
 
-        // Étage 1 généré au hasard à chaque partie (GenerateurEtage + banque de salles) ; étages 2 à 4 inchangés.
+        // Étages 1 et 2 générés au hasard à chaque partie (GenerateurEtage + banque de salles) ; étages 3 et 4 inchangés.
         EtageGenere(coffre.GetComponent<Coffre>());
+        Etage2GenereBuilder.Brancher(); // étage 2 généré lui aussi (banque de l'étage 2)
 
         var salles = Object.FindObjectsByType<Salle>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var s in salles)

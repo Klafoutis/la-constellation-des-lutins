@@ -55,6 +55,8 @@ public class HabillageEtage : ScriptableObject
 
     [Header("Murs hauts : une torche un module sur deux, des décors entre les torches")]
     public DecorMural torche = new DecorMural { echelle = 1f, hauteur = 1.6f };
+    [Tooltip("Hauteur de la lumière (et de la flamme) au-dessus de torche.hauteur")]
+    public float hauteurFlamme = 0.6f;
     public List<DecorMural> decorsMuraux = new List<DecorMural>();
     [Range(0f, 1f)] public float chanceDecor = 0.7f;
 
@@ -598,7 +600,7 @@ public class HabillageEtage : ScriptableObject
     {
         var l = new GameObject("Flamme").AddComponent<Light>();
         l.transform.SetParent(mur, false);
-        l.transform.localPosition = new Vector3(x, torche.hauteur + 0.6f, 0f) + dedans * (epaisseurVisuelle * 0.5f + 0.45f);
+        l.transform.localPosition = new Vector3(x, torche.hauteur + hauteurFlamme, 0f) + dedans * (epaisseurVisuelle * 0.5f + 0.45f);
         l.type = LightType.Point;
         l.color = couleurFlamme;
         l.intensity = intensiteTorche;
