@@ -1,0 +1,219 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eeb9646f053850e41b04643c28aaed30, type: 3}
+  m_Name: Habillage_Etage2
+  m_EditorClassIdentifier: Assembly-CSharp::HabillageEtage
+  dalles:
+  - modele: {fileID: 919132149155446097, guid: 80fa257a8b23be446ae45e69ab20d726, type: 3}
+    poids: 1
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: 9ac51b2ddbf0e524286236b670993ac9, type: 3}
+    poids: 1
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: d54356e3b448d004c9b1d596b94b8a9f, type: 3}
+    poids: 0.8
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: 0a6b003fd6b1a6746a4001ba1809b086, type: 3}
+    poids: 0.5
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: f222ab634eb6e434aa19342952001120, type: 3}
+    poids: 0.30625
+    vegetal: 1
+  - modele: {fileID: 919132149155446097, guid: 6514333c7d9192441b2cf30b79239b9d, type: 3}
+    poids: 0.30625
+    vegetal: 1
+  - modele: {fileID: 919132149155446097, guid: e987ca06b70a54642931e8cf7821daf0, type: 3}
+    poids: 0.30625
+    vegetal: 1
+  - modele: {fileID: 919132149155446097, guid: 16314b412cd27534ba29d1f1a0784d5f, type: 3}
+    poids: 0.122499995
+    vegetal: 1
+  - modele: {fileID: 919132149155446097, guid: 6785f729694a9e54690a6a0dbf944bd5, type: 3}
+    poids: 0.061249997
+    vegetal: 1
+  sousSol: {fileID: 2100000, guid: 9ad85219f8fb13e4ea1b40b5737cdfdf, type: 2}
+  coteDalle: 2
+  mursHauts:
+  - modele: {fileID: 919132149155446097, guid: c94c4e87a73090b4c8ddbb7dcd82e8b8, type: 3}
+    poids: 6
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: 1b6ee81bf250c2a45a5420af37a3d75c, type: 3}
+    poids: 1.5
+    vegetal: 0
+  longueurMurHaut: 4
+  epaisseurVisuelle: 0.4
+  shaderCoupe: {fileID: 4800000, guid: 86ba46592464008419a5f5d2c328b09c, type: 3}
+  arase: {fileID: 2100000, guid: 31a3c0f9146b94c46895d7e3cae881d4, type: 2}
+  mursBas:
+  - modele: {fileID: 919132149155446097, guid: 6271621e119ed4749a213c25bd9cfc96, type: 3}
+    poids: 1
+    vegetal: 0
+  longueurMurBas: 4
+  torche:
+    modele: {fileID: 919132149155446097, guid: f79afb1895a6c974c807effcc760e9b9, type: 3}
+    poids: 1
+    echelle: 1
+    hauteur: 0.3
+  hauteurFlamme: 1.85
+  decorsMuraux:
+  - modele: {fileID: 919132149155446097, guid: ebdda7c2ab5fcf04a920e59bc2c91f6f, type: 3}
+    poids: 1
+    echelle: 1
+    hauteur: 0.5
+  - modele: {fileID: 919132149155446097, guid: 3923bcb89e27e3a4894f4658e2bc4f36, type: 3}
+    poids: 1
+    echelle: 1
+    hauteur: 0
+  - modele: {fileID: 919132149155446097, guid: 04de2f9cfa050bc40a7d0cefbb5dbcf9, type: 3}
+    poids: 1.2
+    echelle: 1
+    hauteur: 0
+  - modele: {fileID: 919132149155446097, guid: 4b2647b3d42576c4f932d78df6451b82, type: 3}
+    poids: 0.8
+    echelle: 1
+    hauteur: 0
+  chanceDecor: 0.7
+  plantesSol:
+  - modele: {fileID: 435518902742245356, guid: 43cf8467ab79bc5428b5a8c2a39ea11a, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 428056204196735921, guid: dea1b259d51b686448b4451bc31ab7db, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 8178350130656085071, guid: fd0d7ddb5bdedb446b45cd92261f4682, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 6196735164431612323, guid: d016ad3c521c87642bdcb4dd578f616f, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 2921844866036155690, guid: 9e730c08de397de4e8e1e43c47735eb8, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 6228226755429246436, guid: c4a1b92acde5f5842a7b365b8d7e23c8, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 5283043956657739373, guid: 53318a500439f244e8f0b53152ac7705, type: 3}
+    poids: 0.5
+    vegetal: 1
+  - modele: {fileID: 3270448756496362529, guid: dfe4daec9b99a4846aa05ca573d26256, type: 3}
+    poids: 0.5
+    vegetal: 1
+  densiteSol: 0.035
+  plantesPiedDeMur:
+  - modele: {fileID: 6800321263087002067, guid: 5c8511eea2c1914488814644ab059224, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 6960872678592951860, guid: c748899c03caf6948af4dc023abf16f8, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 4538697899006113748, guid: f9a2ecf827d75a647b3fd65768030cc0, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 546785341976725462, guid: cb24ba4c33e23b64b843eeb8a1a9882f, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 1302212613818423310, guid: dddb71339155c0a459407f4f53dc6011, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 4066016958468914338, guid: 6b60fbc3ef4512545b7e0efb4a78ac1e, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 6196735164431612323, guid: d016ad3c521c87642bdcb4dd578f616f, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 2921844866036155690, guid: 9e730c08de397de4e8e1e43c47735eb8, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 6228226755429246436, guid: c4a1b92acde5f5842a7b365b8d7e23c8, type: 3}
+    poids: 1
+    vegetal: 1
+  chancePiedDeMur: 0.3
+  lierres:
+  - modele: {fileID: 1709324731702213973, guid: 4ac4e9c8b87db4041bfea3fb272b7703, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 6082811430539408747, guid: 0d4478ea0fe2a04499911b75ede8db94, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 2000983122132549373, guid: 6632a56c4dad3fd46af1eb209a1ad47f, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 4288977458690468536, guid: 158c6853276cc0d409b58c3c67fd7036, type: 3}
+    poids: 0.7
+    vegetal: 1
+  - modele: {fileID: 2638514011393197762, guid: db646cea89c3bd641a0567b7df67b9ae, type: 3}
+    poids: 0.7
+    vegetal: 1
+  chanceLierre: 0.120000005
+  echellePlantes: {x: 0.8, y: 1.35}
+  racines:
+  - modele: {fileID: 6833847587060304628, guid: 24cd155ada2d8264585508667df653f7, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 1899613715516612265, guid: 8b4f6481f5080e7499846220ca879185, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 7385430530824571837, guid: 0ac18a5aa25a56b4a916e0cc0687df80, type: 3}
+    poids: 1
+    vegetal: 1
+  chanceRacine: 0.1
+  moussesMurales:
+  - modele: {fileID: 8725340458348427922, guid: 927ce3fff81c0cf4ab79bec877b24ced, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 4928647397431069626, guid: 86dbc80540320f84197e36b77f053fbe, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 4222372965616451790, guid: 28358f9dea6938e4b9f73e57b69d87a9, type: 3}
+    poids: 1
+    vegetal: 1
+  chanceMousseMurale: 0.17999999
+  moussesCrete:
+  - modele: {fileID: 8127420737225606161, guid: 82352cc4124103948bf6e054f17c42b6, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 325135090132040969, guid: f37dadc4968dea24eb0061da883649c0, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 6096455694154722742, guid: b70eeb14c716da8438141caff0e241a8, type: 3}
+    poids: 1
+    vegetal: 1
+  chanceMousseCrete: 0.16000001
+  herbesFissures:
+  - modele: {fileID: 2178710905147903452, guid: b777dc5c570056740a97aec944da74b5, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 8718164193593144698, guid: 873ac6e794bee04489cffe63d4db23d7, type: 3}
+    poids: 1
+    vegetal: 1
+  - modele: {fileID: 713261469761934777, guid: e38bd9794d14ab644bb4bf51b3ed803b, type: 3}
+    poids: 1
+    vegetal: 1
+  densiteFissures: 0.175
+  hauteurJoints: 0.02
+  porteDouble: {fileID: 8623386928934916160, guid: b9e009ce17b513f4e90b946d6b2861e6, type: 3}
+  demiLargeurBattants: 1.22
+  hauteurJambages: 2.5
+  materiauBrume: {fileID: 2100000, guid: 32963b9ec150d8d49b6972ac750d6350, type: 2}
+  couleurBrume: {r: 0.01, g: 0.01, b: 0.015, a: 0.92}
+  couleurFlamme: {r: 1, g: 0.58, b: 0.26, a: 1}
+  intensiteTorche: 2.4
+  porteeTorche: 9
+  materiauFlamme: {fileID: 0}
+  intensiteAmbianceSalle: 0.7
+  couleurAmbianceSalle: {r: 1, g: 0.75, b: 0.5, a: 1}
+  ambiance: {r: 0.24, g: 0.28, b: 0.4, a: 1}
+  ambianceHorizon: {r: 0.16, g: 0.17, b: 0.24, a: 1}
+  ambianceSol: {r: 0.07, g: 0.06, b: 0.06, a: 1}
+  couleurLune: {r: 0.55, g: 0.65, b: 0.95, a: 1}
+  intensiteLune: 0.35
+  lumieresParPixel: 4

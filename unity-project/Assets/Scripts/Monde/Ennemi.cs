@@ -76,6 +76,14 @@ public abstract class Ennemi : MonoBehaviour, IDamageable, ICible
     public float Hauteur => corps != null ? corps.height * transform.lossyScale.y : 1.4f;
     public float Vie => vie;
     public event Action<Ennemi> Mort;
+    // Coup encaissé sans mourir (animations des modèles vivants).
+    public event Action<Ennemi> Touche;
+    // L'attaque part (fin de l'annonce) : animations de lancer des modèles vivants.
+    public event Action<Ennemi> AttaqueLancee;
+    // Annonce avant le coup (pose d'animation).
+    public bool EnAnnonce => phase == Phase.Preparation;
+    // Sommeil profond (dortoir de l'étage 2) : le début du combat ne le réveille pas, seul un coup le réveille.
+    public bool Dort { get; set; }
 
     // Difficulté = réglage du back-office × difficulté de l'étage (les étages hauts sont plus durs).
     float facteurDifficulte = 1f;
@@ -117,6 +125,7 @@ public abstract class Ennemi : MonoBehaviour, IDamageable, ICible
     // Appelé par la salle quand le combat commence.
     public virtual void Reveiller()
     {
+        if (Dort) return;
         if (phase == Phase.Endormi) phase = Phase.Approche;
     }
 
@@ -192,7 +201,7 @@ public abstract class Ennemi : MonoBehaviour, IDamageable, ICible
 
             case Phase.Preparation:
                 if (cible != null) Tourner(Plat(cible.transform.position - transform.position));
-                if (Ecoule()) { Attaquer(); Changer(Phase.Recuperation, dureeRecuperation * MultiplicateurDureeAttaque); }
+                if (Ecoule()) { Attaquer(); AttaqueLancee?.Invoke(this); Changer(Phase.Recuperation, dureeRecuperation * MultiplicateurDureeAttaque); }
                 break;
 
             case Phase.Recuperation:
@@ -234,6 +243,7 @@ public abstract class Ennemi : MonoBehaviour, IDamageable, ICible
         flashTouche = 0.1f;
         if (phase == Phase.Endormi) phase = Phase.Approche; // frappé avant le début : il se réveille
         if (vie <= 0f) Mourir();
+        else Touche?.Invoke(this);
     }
 
     void Mourir()

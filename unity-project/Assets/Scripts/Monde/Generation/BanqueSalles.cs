@@ -18,6 +18,10 @@ public class BanqueSalles : ScriptableObject
     public ModeleSalle salleBoss;
     [Tooltip("Décor du hall d'entrée (départ de l'étage) : grande porte, colonnes, braseros… La sortie est vers +z local.")]
     public GameObject decorDepart;
+    [Tooltip("Côté du hall d'entrée carré, en mètres (pair) : 16 à l'étage 1. Le décor de départ doit tenir dedans.")]
+    [Min(6)] public int tailleHall = 16;
+    [Tooltip("Trou dans le sol du hall (escalier d'arrivée), dans le repère du décor de départ (x, z), bords sur des demi-mètres alignés aux cases. Vide : pas de trou.")]
+    public Rect trouHall;
 
     [Header("Fausses portes")]
     [Range(0f, 1f)] public float chanceFaussePorte = 0.33f;
