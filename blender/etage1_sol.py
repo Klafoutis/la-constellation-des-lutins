@@ -179,59 +179,85 @@ def caillou(M, rnd, p, r, z0, f):
     for fa in bm.faces:
         pts = [v.co.copy() for v in fa.verts]
         if any(abs(q.x) > 0.998 or abs(q.y) > 0.998 for q in pts): continue
+        if all(q.z < z0 + 0.004 for q in pts): continue   # dessous enterré : jamais vu
         zz = sum(q.z for q in pts) / 3
         M.face(pts, PIERRE, f + (0.18 if zz < z0 + r * 0.2 else 0) + rnd.uniform(-0.04, 0.04))
     bm.free()
 
 
-def brin(M, rnd, base, h, z0=TERRE, case=MOUSSE, larg=0.022, penche=0.4):
-    """Brin plat à deux faces (2 triangles) : visible de partout, sauf pile de profil."""
-    a = rnd.uniform(0, 6.3)
-    apex = Vector((base.x + math.cos(a) * h * penche * rnd.random(), base.y + math.sin(a) * h * penche * rnd.random(), z0 + h))
-    apex.x = max(-0.998, min(0.998, apex.x)); apex.y = max(-0.998, min(0.998, apex.y))
-    b = rnd.uniform(0, 3.15)
-    d = Vector((math.cos(b), math.sin(b), 0)) * larg * rnd.uniform(0.7, 1.2)
-    p0 = Vector((max(-0.999, min(0.999, base.x - d.x)), max(-0.999, min(0.999, base.y - d.y)), z0))
-    p1 = Vector((max(-0.999, min(0.999, base.x + d.x)), max(-0.999, min(0.999, base.y + d.y)), z0))
-    fb, fh = 0.9, rnd.uniform(0.15, 0.4)
-    M.face([p0, p1, apex], case, [fb, fb, fh])
-    M.face([p1, p0, apex], case, [fb, fb, fh])
+def brin(M, rnd, base, h, dirn, z0=TERRE, case=MOUSSE, larg=0.02, penche=0.5):
+    """Brin plat à deux faces qui s'effile et se courbe vers dirn (2 triangles, 6 s'il est assez haut)."""
+    def borne(v): return Vector((max(-0.998, min(0.998, v.x)), max(-0.998, min(0.998, v.y)), v.z))
+    d3 = Vector((dirn.x, dirn.y, 0))
+    cote = Vector((-dirn.y, dirn.x, 0)) * larg * rnd.uniform(0.7, 1.2)
+    cote.rotate(Matrix.Rotation(rnd.uniform(-0.6, 0.6), 3, 'Z'))
+    b0 = Vector((base.x, base.y, z0))
+    p0, p1 = borne(b0 - cote), borne(b0 + cote)
+    fb, fh = 0.92, rnd.uniform(0.12, 0.38)
+    pen = penche * rnd.uniform(0.5, 1.2)
+    apex = borne(b0 + d3 * h * pen + Vector((0, 0, h * (1 - 0.35 * pen))))
+    if h < 0.15:
+        M.face([p0, p1, apex], case, [fb, fb, fh]); M.face([p1, p0, apex], case, [fb, fb, fh])
+        return
+    mil = b0 + d3 * h * pen * 0.25 + Vector((0, 0, h * 0.55))
+    m0, m1 = borne(mil - cote * 0.55), borne(mil + cote * 0.55)
+    fm = (fb + fh) / 2
+    M.face([p0, p1, m1, m0], case, [fb, fb, fm, fm]); M.face([m0, m1, apex], case, [fm, fm, fh])
+    M.face([p1, p0, m0, m1], case, [fb, fb, fm, fm]); M.face([m1, m0, apex], case, [fm, fm, fh])
 
 
-def touffe(M, rnd, p, hmin, hmax, z0=TERRE, n=None, etal=0.018):
-    case = LICHEN if rnd.random() < 0.2 else MOUSSE
-    for _ in range(n or rnd.randint(3, 5)):
-        q = p + Vector((rnd.uniform(-etal, etal), rnd.uniform(-etal, etal)))
-        brin(M, rnd, q, rnd.uniform(hmin, hmax), z0, case)
+def touffe(M, rnd, p, hmin, hmax, z0=TERRE, n=None, etal=0.018, z_sol=None):
+    """Touffe qui s'ouvre en gerbe : brins du centre plus hauts et droits, ceux du bord plus courts et couchés
+    vers l'extérieur. Deux verts mêlés."""
+    n = n or rnd.randint(3, 6)
+    a0 = rnd.uniform(0, 6.3)
+    for k in range(n):
+        a = a0 + 2 * math.pi * k / n + rnd.uniform(-0.4, 0.4)
+        d = Vector((math.cos(a), math.sin(a)))
+        r = rnd.uniform(0, 1) ** 0.7
+        q = p + d * etal * r
+        h = hmin + (hmax - hmin) * (1 - 0.6 * r) * rnd.uniform(0.55, 1.0)
+        case = LICHEN if rnd.random() < 0.22 else MOUSSE
+        z = z_sol(q) if z_sol else z0
+        brin(M, rnd, q, h, d, z, case, penche=0.25 + 0.6 * r)
 
 
-def plaque_mousse(M, rnd, pc, haut, rmax, z_sol):
-    """Tache de mousse organique centrée près d'un bord de dalle : elle déborde dans le joint (et sur la dalle
-    voisine), comme si elle sortait de la terre. Chaque sommet épouse ce qu'il y a dessous."""
-    c0 = centre(haut)
-    i = rnd.randrange(len(haut))
-    a, b = haut[i], haut[(i + 1) % len(haut)]
-    bordp = a + (b - a) * rnd.uniform(0.15, 0.85)
-    r = rnd.uniform(0.4, 1.0) * rmax
-    q = bordp + (c0 - bordp).normalized() * r * rnd.uniform(0.15, 0.6)
-    if not dedans(haut, q): return None
-    nv = 9
-    graine = Vector((rnd.uniform(0, 50), rnd.uniform(0, 50), 0))
-    anneau = []
-    for k in range(nv):
-        t = 2 * math.pi * k / nv
-        d = Vector((math.cos(t), math.sin(t)))
-        k_ = 0.55 + 0.45 * (noise.noise(graine + Vector((d.x * 1.3, d.y * 1.3, 0))) + 1) * 0.9
-        v = q + d * r * k_
-        v.x = max(-0.995, min(0.995, v.x)); v.y = max(-0.995, min(0.995, v.y))
-        anneau.append(v)
-    case = LICHEN if rnd.random() < 0.3 else MOUSSE
-    zq = pc.z(q) + 0.007
-    fc = rnd.uniform(0.3, 0.5)
-    for k in range(nv):
-        u, v = anneau[k], anneau[(k + 1) % nv]
-        M.face([(u.x, u.y, z_sol(u) + 0.003), (v.x, v.y, z_sol(v) + 0.003), (q.x, q.y, zq)], case, [fc + 0.3, fc + 0.3, fc])
-    return q, zq
+def coussin(M, rnd, p, r, z, h, case):
+    """Coussinet de mousse bas : pyramide à 5 pans au bord irrégulier, sommet décentré (5 triangles)."""
+    n = 5
+    a0 = rnd.uniform(0, 6.3)
+    bas = []
+    for k in range(n):
+        a = a0 + 2 * math.pi * k / n + rnd.uniform(-0.25, 0.25)
+        k_ = rnd.uniform(0.75, 1.15)
+        v = Vector((p.x + math.cos(a) * r * k_, p.y + math.sin(a) * r * k_, z - 0.002))
+        v.x = max(-0.998, min(0.998, v.x)); v.y = max(-0.998, min(0.998, v.y))
+        bas.append(v)
+    som = Vector((p.x + rnd.uniform(-0.2, 0.2) * r, p.y + rnd.uniform(-0.2, 0.2) * r, z + h))
+    fc = rnd.uniform(0.42, 0.6)
+    for k in range(n):
+        M.face([bas[k], bas[(k + 1) % n], som], case, [fc + 0.3, fc + 0.3, fc])
+
+
+def mousse_rampante(M, rnd, centre_, rayon, z_sol, hmax, n, le_long=None):
+    """Nappe de coussinets serrés autour d'un point (souvent un joint) : chaque coussinet se pose sur ce qu'il y a
+    dessous (joint ou dalle), la mousse sort des joints et grimpe sur les bords des dalles."""
+    case = LICHEN if rnd.random() < 0.25 else MOUSSE
+    pts = []
+    for _ in range(n):
+        if le_long is not None:   # nappe étirée le long du joint
+            u, v = rnd.uniform(-1, 1), rnd.uniform(-0.45, 0.45)
+            q = centre_ + le_long * u * rayon * 1.7 + Vector((-le_long.y, le_long.x)) * v * rayon
+            dist = rayon * min(1.0, (u * u + v * v) ** 0.5)
+        else:
+            a = rnd.uniform(0, 6.3); dist = rayon * rnd.uniform(0, 1) ** 0.8
+            q = centre_ + Vector((math.cos(a), math.sin(a))) * dist
+        if abs(q.x) > 0.97 or abs(q.y) > 0.97: continue
+        r = rayon * rnd.uniform(0.45, 0.7) * (1 - 0.4 * dist / rayon)
+        z = z_sol(q)
+        coussin(M, rnd, q, r, z, min(hmax, r * rnd.uniform(0.25, 0.4)), case)
+        pts.append((q, z))
+    return pts
 
 
 # ---------- découpe d'un module 2 x 2 m ----------
@@ -358,8 +384,8 @@ def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=
             while s < L_:
                 q = a + (b - a) * (s / L_)
                 q = Vector((max(-0.985, min(0.985, q.x)), max(-0.985, min(0.985, q.y))))
-                if noise.noise(Vector((q.x * 2.6, q.y * 2.6, 0)) + decal) > seuil and rnd.random() < 0.5:
-                    touffe(M, rnd, q, hmin, hmax, etal=0.012)
+                if noise.noise(Vector((q.x * 2.6, q.y * 2.6, 0)) + decal) > seuil and rnd.random() < 0.35:
+                    touffe(M, rnd, q, hmin, hmax, etal=0.02)
                 s += rnd.uniform(0.08, 0.16)
     # herbes dans les fentes
     for a, b in fentes:
@@ -367,27 +393,40 @@ def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=
         s = rnd.uniform(0, 0.1)
         while s < L_:
             if rnd.random() < (0.7 if haute else 0.45):
-                touffe(M, rnd, a + (b - a) * (s / L_), hmin, hmax * 0.8, n=rnd.randint(2, 4), etal=0.006)
+                touffe(M, rnd, a + (b - a) * (s / L_), hmin, hmax * 0.8, n=rnd.randint(3, 4), etal=0.01)
             s += rnd.uniform(0.07, 0.14)
     # trous : herbe drue et gravats
     for C in creux:
         xs = [p.x for p in C]; ys = [p.y for p in C]
         for _ in range(int(aire(C) * (150 if haute else 90))):
             q = Vector((rnd.uniform(min(xs), max(xs)), rnd.uniform(min(ys), max(ys))))
-            if dedans(C, q, 0.01): touffe(M, rnd, q, hmin, hmax * (1.2 if haute else 1.0), n=rnd.randint(2, 5), etal=0.025)
+            if dedans(C, q, 0.01): touffe(M, rnd, q, hmin, hmax * (1.2 if haute else 1.0), n=rnd.randint(4, 7), etal=0.035)
         for _ in range(int(aire(C) * 40) + 2):
             q = Vector((rnd.uniform(min(xs), max(xs)), rnd.uniform(min(ys), max(ys))))
             if dedans(C, q, 0.03):
                 caillou(M, rnd, q, rnd.uniform(0.03, 0.08) if haute else rnd.uniform(0.02, 0.035), TERRE, rnd.uniform(0.45, 0.7))
 
-    # mousse sur les dalles (presque toutes), touffes dessus pour les modules « weeds »
+    # mousse en coussinets : elle sort des joints et grimpe sur le bord de presque toutes les dalles ;
+    # touffes d'herbe dans la mousse pour les modules « weeds »
+    hm = 0.02 if haute else max(0.004, PLAFOND - HAUT - 0.004)
     for p in pieces:
         if rnd.random() < (0.85 if not p.eclat else 0.45):
-            haut = retrecir(p.P, 0.03) or p.P
             for _ in range(rnd.randint(1, 2)):
-                t = plaque_mousse(M, rnd, p, haut, 0.26 if not p.eclat else 0.14, z_sol)
-                if t and haute and rnd.random() < 0.6:
-                    touffe(M, rnd, t[0], 0.05, 0.16, z0=t[1] - 0.003, n=rnd.randint(3, 5), etal=0.04)
+                i = rnd.randrange(len(p.P))
+                a_, b_ = p.P[i], p.P[(i + 1) % len(p.P)]
+                q = a_ + (b_ - a_) * rnd.uniform(0.1, 0.9)
+                ray = rnd.uniform(0.12, 0.24) if not p.eclat else rnd.uniform(0.07, 0.13)
+                pts = mousse_rampante(M, rnd, q, ray, z_sol, hm, rnd.randint(6, 9), (b_ - a_).normalized())
+                if pts and haute and rnd.random() < 0.6:
+                    c, z = rnd.choice(pts)
+                    touffe(M, rnd, c, 0.05, 0.15, n=rnd.randint(4, 6), etal=0.04, z_sol=lambda v: z_sol(v) + 0.006)
+    # quelques coussinets isolés dans les joints
+    for r in rects:
+        if rnd.random() < 0.5:
+            x0, y0, x1, y1 = r
+            q = Vector((rnd.choice([x0, x1]), rnd.uniform(y0, y1))) if rnd.random() < 0.5 else Vector((rnd.uniform(x0, x1), rnd.choice([y0, y1])))
+            if abs(q.x) < 0.95 and abs(q.y) < 0.95:
+                coussin(M, rnd, q, rnd.uniform(0.025, 0.045), TERRE, 0.025, MOUSSE)
 
     # gravats sur le sol
     foyers = [centre(C) for C in creux] + [(a + b) / 2 for a, b in fentes]
@@ -398,6 +437,9 @@ def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=
         else:
             q = Vector((rnd.uniform(-0.9, 0.9), rnd.uniform(-0.9, 0.9)))
         r = rnd.uniform(0.04, 0.09) if rnd.random() < 0.75 else rnd.uniform(0.1, 0.15)
+        if not haute:   # module bas : petits éclats seulement dans les joints et les fentes (sous 7 cm)
+            r = rnd.uniform(0.02, 0.032)
+            if z_sol(q) > TERRE: continue
         if abs(q.x) > 0.99 - r or abs(q.y) > 0.99 - r: continue
         caillou(M, rnd, q, r, z_sol(q) - 0.004, rnd.uniform(0.42, 0.68))
 
@@ -414,12 +456,12 @@ VARIANTES = [
     ("sol_dalle_A", dict(graine=11)),
     ("sol_dalle_B", dict(graine=12)),
     ("sol_dalle_fissuree", dict(graine=13, fissures=2)),
-    ("sol_dalle_cassee", dict(graine=14, fissures=1, trous=1)),
+    ("sol_dalle_cassee", dict(graine=14, fissures=2, gravats=14)),
     ("sol_dalle_weeds_A", dict(graine=21, relief=True, haute=True, fissures=1, gravats=4)),
     ("sol_dalle_weeds_B", dict(graine=22, relief=True, haute=True, fissures=1, gravats=5)),
     ("sol_dalle_weeds_C", dict(graine=23, relief=True, haute=True, fissures=2, gravats=3)),
-    ("sol_dalle_weeds_cassee", dict(graine=24, relief=True, haute=True, fissures=2, trous=1, gravats=10)),
-    ("sol_dalle_weeds_gravats", dict(graine=25, relief=True, haute=True, fissures=3, trous=2, gravats=24)),
+    ("sol_dalle_weeds_cassee", dict(graine=24, relief=True, haute=True, fissures=3, gravats=10)),
+    ("sol_dalle_weeds_gravats", dict(graine=25, relief=True, haute=True, fissures=4, gravats=14)),
 ]
 
 
