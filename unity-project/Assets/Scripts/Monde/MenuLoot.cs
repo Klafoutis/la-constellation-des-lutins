@@ -100,10 +100,15 @@ public class MenuLoot : MonoBehaviour
             choix = x < 0f ? 0 : 1;   // gauche = Prendre, droite = Laisser
             axeRelache = false;
             MettreAJourChoix();
+            SonsDuJeu.Jouer(Son.MenuDeplacer);
         }
 
-        if (Input.GetButtonDown(p + "_B1")) Fermer(choix == 0);
-        else if (Input.GetButtonDown(p + "_B2")) Fermer(false); // esquive = annuler = laisser
+        if (Input.GetButtonDown(p + "_B1"))
+        {
+            if (choix != 0) SonsDuJeu.Jouer(Son.MenuAnnuler); // « Prendre » : son Ramasser joué par l'objet
+            Fermer(choix == 0);
+        }
+        else if (Input.GetButtonDown(p + "_B2")) { SonsDuJeu.Jouer(Son.MenuAnnuler); Fermer(false); } // esquive = annuler = laisser
     }
 
     void MettreAJourChoix()

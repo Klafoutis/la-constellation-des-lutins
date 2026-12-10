@@ -111,10 +111,11 @@ public class MenuChoix : MonoBehaviour
             choix = ((choix + (y > 0f ? -1 : 1)) % n + n) % n; // haut = précédent
             axeRelache = false;
             MettreAJourChoix();
+            SonsDuJeu.Jouer(Son.MenuDeplacer);
         }
 
-        if (Input.GetButtonDown(p + "_B1")) Fermer(choix);
-        else if (Input.GetButtonDown(p + "_B2")) Fermer(annulation);
+        if (Input.GetButtonDown(p + "_B1")) { SonsDuJeu.Jouer(Son.MenuValider); Fermer(choix); }
+        else if (Input.GetButtonDown(p + "_B2")) { SonsDuJeu.Jouer(Son.MenuAnnuler); Fermer(annulation); }
     }
 
     void MettreAJourChoix()

@@ -21,6 +21,7 @@ public class Bombe : MonoBehaviour
         b.rayon = R.rayonBombe;
         b.delai = b.minuteur = Mathf.Max(0.05f, R.delaiBombe);
         b.poseur = poseur;
+        SonsDuJeu.Jouer(Son.BombePose);
     }
 
     static GameObject FormeProvisoire(Vector3 position)
@@ -55,6 +56,7 @@ public class Bombe : MonoBehaviour
             if (cible is Ennemi e) e.TakeHit(degats, poseur, NombreDeDegats.CouleurBombe);
             else cible.TakeHit(degats, poseur);
         }
+        SonsDuJeu.Jouer(Son.Explosion);
         Flash.Creer(transform.position, rayon * 2f, new Color(1f, 0.6f, 0.2f, 0.6f));
         Destroy(gameObject);
     }

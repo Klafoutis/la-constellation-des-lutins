@@ -70,8 +70,8 @@ public class EcranDemo : MonoBehaviour
                 if ((AttractMode.Instance != null && AttractMode.Instance.Actif) || AttractMode.VientDeSArreter) break;
                 int n = Options().Count;
                 Deplacer(n);
-                if (Valider()) Activer(choix);
-                else if (Retour()) Revenir();
+                if (Valider()) { SonsDuJeu.Jouer(Son.MenuValider); Activer(choix); }
+                else if (Retour()) { if (ecran != Ecran.Titre) SonsDuJeu.Jouer(Son.MenuAnnuler); Revenir(); }
                 break;
             case Ecran.Jeu:
                 var m = LutinsManager.Instance;
@@ -228,7 +228,7 @@ public class EcranDemo : MonoBehaviour
         else if (Input.GetKeyDown(KeyCode.DownArrow)) dir = 1;
         else if (dir == directionPrecedente) dir = 0;
         directionPrecedente = v > 0.5f ? -1 : v < -0.5f ? 1 : 0;
-        if (dir != 0) choix = (choix + dir + n) % n;
+        if (dir != 0) { choix = (choix + dir + n) % n; SonsDuJeu.Jouer(Son.MenuDeplacer); }
     }
 
     static bool Valider() => Input.GetButtonDown("P1_B1") || Input.GetButtonDown("P2_B1") || Input.GetKeyDown(KeyCode.Return);

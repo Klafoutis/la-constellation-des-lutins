@@ -124,6 +124,7 @@ public class Salle : MonoBehaviour
             return;
         }
         foreach (var porte in portes) if (porte != null) porte.Fermer();
+        if (portes.Length > 0) SonsDuJeu.Jouer(Son.PortesFermees);
         foreach (var e in ennemis) if (e != null && !e.EstMort) e.Reveiller();
     }
 

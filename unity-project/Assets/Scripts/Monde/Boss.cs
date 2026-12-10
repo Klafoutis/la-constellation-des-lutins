@@ -76,6 +76,7 @@ public class Boss : Ennemi
         vieDepart = vie;
         Actuel = this;
         base.Reveiller();
+        SonsDuJeu.DebutBoss();
     }
 
     void OnDestroy()
@@ -88,6 +89,7 @@ public class Boss : Ennemi
         disque.gameObject.SetActive(false);
         ligne.gameObject.SetActive(false);
         LutinCamera.Shake(0.8f);
+        SonsDuJeu.FinBoss();
     }
 
     // Le pendentif à l'œil ralentit aussi le boss ; le gel ralentit ses déplacements.

@@ -108,6 +108,7 @@ public class ObjetAuSol : MonoBehaviour, IInteractable
     // Appelé par le menu quand le joueur choisit « Prendre ».
     public void Ramasser(PlayerStats player)
     {
+        if (!objet.consommable) SonsDuJeu.JouerObjet(objet); // potion : son « Potion » joué par le lutin
         player.AddItem(objet);
         TirageBonus.NoterPris(objet);
         Destroy(gameObject);

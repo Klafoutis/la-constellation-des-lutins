@@ -201,7 +201,7 @@ public abstract class Ennemi : MonoBehaviour, IDamageable, ICible
 
             case Phase.Preparation:
                 if (cible != null) Tourner(Plat(cible.transform.position - transform.position));
-                if (Ecoule()) { Attaquer(); AttaqueLancee?.Invoke(this); Changer(Phase.Recuperation, dureeRecuperation * MultiplicateurDureeAttaque); }
+                if (Ecoule()) { Attaquer(); AttaqueLancee?.Invoke(this); SonsDuJeu.Jouer(Son.EnnemiAttaque); Changer(Phase.Recuperation, dureeRecuperation * MultiplicateurDureeAttaque); }
                 break;
 
             case Phase.Recuperation:
@@ -243,13 +243,14 @@ public abstract class Ennemi : MonoBehaviour, IDamageable, ICible
         flashTouche = 0.1f;
         if (phase == Phase.Endormi) phase = Phase.Approche; // frappé avant le début : il se réveille
         if (vie <= 0f) Mourir();
-        else Touche?.Invoke(this);
+        else { Touche?.Invoke(this); SonsDuJeu.Jouer(Son.EnnemiTouche); }
     }
 
     void Mourir()
     {
         phase = Phase.Mort;
         minuteur = dureeMort;
+        if (!(this is Boss)) SonsDuJeu.Jouer(Son.EnnemiMort); // le boss a son propre son (Boss.OnMort)
         OnMort();
         corps.enabled = false;                 // les lutins passent à travers le corps
         tailleAvantMort = transform.localScale; // écrasement (voir Update)

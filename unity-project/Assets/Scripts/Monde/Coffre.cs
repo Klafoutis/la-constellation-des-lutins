@@ -53,6 +53,7 @@ public class Coffre : MonoBehaviour, IInteractable
     public void Interact(PlayerStats player)
     {
         ouvert = true;
+        SonsDuJeu.Jouer(Son.Coffre);
         LutinCamera.Shake(0.12f);
         var item = TirageBonus.Tirer(table);
         Vector3 haut = transform.position + Vector3.up * 1.6f;

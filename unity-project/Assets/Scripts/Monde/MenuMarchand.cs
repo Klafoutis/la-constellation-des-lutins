@@ -162,15 +162,19 @@ public class MenuMarchand : MonoBehaviour
             axeRelache = false;
             selection = (selection + (y > 0f ? -1 : 1) + lignes.Count) % lignes.Count; // haut = ligne du dessus
             Afficher();
+            SonsDuJeu.Jouer(Son.MenuDeplacer);
         }
 
         if (Input.GetButtonDown(p + "_B1")) Valider();
-        else if (Input.GetButtonDown(p + "_B2")) Retour();
+        else if (Input.GetButtonDown(p + "_B2")) { SonsDuJeu.Jouer(Son.MenuAnnuler); Retour(); }
     }
 
     void Valider()
     {
         var item = objetsDesLignes[selection];
+        // Échange ou don fait : jingle du marchand ; sinon simple validation.
+        bool transaction = item != null && mode != Mode.Etalage;
+        SonsDuJeu.Jouer(transaction ? Son.Echange : Son.MenuValider);
         switch (mode)
         {
             case Mode.Etalage:
