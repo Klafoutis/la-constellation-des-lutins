@@ -217,7 +217,7 @@ function classe_etage($etage): string
         <path d="M0 90 V55 Q40 30 80 50 Q120 20 170 45 Q210 25 260 48 Q300 30 350 52 Q400 22 450 46 Q500 28 550 50 Q600 18 660 47 Q700 30 750 52 Q800 24 850 48 Q900 30 950 50 Q1000 20 1050 46 Q1100 30 1150 50 Q1180 40 1200 50 V90 Z" fill="#4f7a2c" stroke="#1d2a10" stroke-width="3"/>
         <g fill="#f2d14a"><circle cx="140" cy="40" r="5"/><circle cx="480" cy="36" r="5"/><circle cx="820" cy="38" r="5"/><circle cx="1110" cy="40" r="5"/></g>
     </svg>
-    <footer class="pied">Joue sur la borne d'arcade du département MMI · seul ou à deux</footer>
+    <footer class="pied">Joue sur la borne d'arcade du département MMI · seul ou à deux · <a href="avis/">Donne ton avis</a></footer>
 </section>
 
 </body>

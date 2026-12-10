@@ -109,3 +109,34 @@ function h(string $texte): string
 {
     return htmlspecialchars($texte, ENT_QUOTES, 'UTF-8');
 }
+
+// ---------- Avis des joueurs (page avis/, QR code de la borne) ----------
+
+const AVIS_LONGUEUR_MAX = 600; // caractères d'un commentaire
+const AVIS_NOMBRE_MAX = 1000;  // au-delà, les plus anciens sont oubliés
+
+function ajouter_avis(int $note, string $commentaire, string $prenom): void
+{
+    $avis = [
+        'id'          => bin2hex(random_bytes(6)),
+        'date'        => date('c'),
+        'note'        => $note,
+        'commentaire' => $commentaire,
+        'prenom'      => $prenom,
+    ];
+    modifier_json('avis', [], function ($liste) use ($avis) {
+        $liste[] = $avis;
+        return array_slice($liste, -AVIS_NOMBRE_MAX);
+    });
+}
+
+// Avis du plus récent au plus ancien.
+function liste_avis(): array
+{
+    return array_reverse(lire_json('avis', []));
+}
+
+function supprimer_avis(string $id): void
+{
+    modifier_json('avis', [], fn($liste) => array_values(array_filter($liste, fn($a) => ($a['id'] ?? '') !== $id)));
+}

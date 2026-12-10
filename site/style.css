@@ -259,3 +259,28 @@ a { color: var(--lueur); font-weight: 700; }
     .lanterne, .porte-ronde { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .voyants circle, .lanterne, .lucioles i { animation: none; } }
+
+/* ============ Page « Ton avis » et avis dans le back-office ============ */
+.formulaire textarea {
+    display: block; width: 100%; margin-top: .35rem; padding: .6rem .7rem; font: inherit; font-size: 1.05rem; resize: vertical;
+    background: var(--metal-fonce); color: var(--lueur); border: 3px solid var(--encre); border-radius: 8px;
+}
+.formulaire textarea:focus { outline: 3px solid var(--cuivre); outline-offset: 1px; }
+.note-avis { border: 0; margin: 1.1rem 0 0; padding: 0; }
+.note-avis legend { font-weight: 800; padding: 0; margin-bottom: .3rem; }
+.etoiles { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: .2rem; }
+.etoiles input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.formulaire .etoiles label { margin: 0; font-size: 2.6rem; line-height: 1; cursor: pointer; color: #5b6b63; -webkit-text-stroke: 1.5px var(--encre); }
+.etoiles label:hover, .etoiles label:hover ~ label, .etoiles input:checked ~ label { color: var(--luciole); }
+.etoiles input:focus-visible + label { outline: 3px solid var(--cuivre); border-radius: 6px; }
+.invisible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.piege { position: absolute; left: -9999px; }
+.avis-liste { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .8rem; }
+.avis-liste li { padding: .8rem 1rem; background: var(--metal-fonce); border: 3px solid var(--encre); border-radius: 8px; color: #e7efe9; }
+.avis-liste .note { color: var(--luciole); letter-spacing: .1em; }
+.avis-liste .qui { color: #b8c7bf; font-size: .85rem; }
+.avis-liste p { margin: .4rem 0 0; white-space: pre-line; }
+.avis-liste form { margin: 0; text-align: right; }
+.avis-liste button { margin-top: .4rem; padding: .3rem .8rem; font-size: .85rem; }
+.pied a { color: #fff6c9; }
+.bloc h2 { color: var(--lueur); font-size: 1.6rem; }

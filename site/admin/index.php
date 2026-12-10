@@ -1,6 +1,6 @@
 <?php
 // Back-office (T66) : réglage de la difficulté, du poids maximum et des couleurs (lutins, lumière de la tour,
-// interface), lus par le jeu au début de chaque partie.
+// interface), lus par le jeu au début de chaque partie. Lecture et suppression des avis des joueurs (page avis/).
 // Protégé par un mot de passe (hash dans config.php) ; formulaires protégés contre le CSRF.
 require __DIR__ . '/../lib.php';
 
@@ -51,6 +51,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && jeton_valide()) {
             ], $couleurs));
             $message = 'Réglages enregistrés : ils s\'appliquent à la prochaine partie lancée sur la borne.';
         }
+    } elseif ($quoi === 'supprimer_avis' && !empty($_SESSION['admin'])) {
+        supprimer_avis((string) ($_POST['id'] ?? ''));
+        $message = 'Avis supprimé.';
     } elseif ($quoi === 'couleurs_origine' && !empty($_SESSION['admin'])) {
         $origine = array_intersect_key(PARAMETRES_PAR_DEFAUT, COULEURS);
         modifier_json('parametres', [], fn($p) => array_merge($p, $origine));
@@ -60,6 +63,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && jeton_valide()) {
 
 $connecte = !empty($_SESSION['admin']);
 $p = parametres();
+$avis = $connecte ? liste_avis() : [];
+$moyenne = $avis ? array_sum(array_column($avis, 'note')) / count($avis) : 0;
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -126,6 +131,31 @@ $p = parametres();
     <?php endif; ?>
     <p class="centre"><a href="../">← Retour au classement</a></p>
 </section>
+<?php if ($connecte): ?>
+<section class="bloc" id="avis" style="margin-top: 2rem">
+    <h2>Avis des joueurs</h2>
+    <?php if (!$avis): ?>
+        <p class="centre">Pas encore d'avis. Le QR code de la borne renvoie vers <a href="../avis/">la page « Ton avis »</a>.</p>
+    <?php else: ?>
+        <p class="centre"><?= count($avis) ?> avis · note moyenne <?= number_format($moyenne, 1, ',', '') ?> / 5</p>
+        <ul class="avis-liste">
+            <?php foreach ($avis as $a): ?>
+            <li>
+                <span class="note"><?= str_repeat('★', (int) $a['note']) . str_repeat('☆', 5 - (int) $a['note']) ?></span>
+                <span class="qui">— <?= h($a['prenom'] !== '' ? $a['prenom'] : 'anonyme') ?>, le <?= h(date('d/m/Y à H:i', strtotime($a['date']))) ?></span>
+                <?php if ($a['commentaire'] !== ''): ?><p><?= h($a['commentaire']) ?></p><?php endif; ?>
+                <form method="post" onsubmit="return confirm('Supprimer cet avis ?')">
+                    <input type="hidden" name="jeton" value="<?= h($_SESSION['jeton']) ?>">
+                    <input type="hidden" name="quoi" value="supprimer_avis">
+                    <input type="hidden" name="id" value="<?= h($a['id']) ?>">
+                    <button type="submit" class="secondaire">Supprimer</button>
+                </form>
+            </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+</section>
+<?php endif; ?>
 </main>
 </body>
 </html>
