@@ -38,7 +38,20 @@ public class BrisurePierre : MonoBehaviour
         Briser(racine, force, () => cases[Random.Range(0, cases.Length)], paletteDefaut);
     }
 
-    static void Briser(GameObject racine, float force, System.Func<Vector2Int> tirerCase, Material paletteDefaut = null)
+    // Brisure aux couleurs exactes de l'objet (décors de l'étage 2) : chaque morceau prend une couleur relevée
+    // sur le modèle lui-même (uvs[i] dans materiaux[i], relevés dans l'éditeur par DecorCassable).
+    public static void Briser(GameObject racine, float force, Vector2[] uvs, Material[] materiaux)
+    {
+        if (uvs == null || materiaux == null || uvs.Length == 0 || uvs.Length != materiaux.Length) { Briser(racine, 0f, force); return; }
+        Briser(racine, force, () => CasePierre, null, () =>
+        {
+            int k = Random.Range(0, uvs.Length);
+            return (MaillageUV(uvs[k], Random.Range(0, 3)), materiaux[k]);
+        });
+    }
+
+    static void Briser(GameObject racine, float force, System.Func<Vector2Int> tirerCase, Material paletteDefaut = null,
+                       System.Func<(Mesh, Material)> tirerCouleur = null)
     {
         Material palette = null;
         var boites = new List<Bounds>();
@@ -51,7 +64,7 @@ public class BrisurePierre : MonoBehaviour
             r.enabled = false;
         }
         if (palette == null) palette = paletteDefaut;
-        if (palette == null || boites.Count == 0) return;
+        if ((palette == null && tirerCouleur == null) || boites.Count == 0) return;
         var tout = boites[0];
         foreach (var b in boites) tout.Encapsulate(b);
         float volume = tout.size.x * tout.size.y * tout.size.z;
@@ -66,10 +79,18 @@ public class BrisurePierre : MonoBehaviour
             var go = new GameObject("Morceau de pierre");
             go.transform.position = p;
             go.transform.rotation = Random.rotation;
-            var c = tirerCase();
-            go.AddComponent<MeshFilter>().sharedMesh = Maillage(c, Random.Range(0, 3));
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = palette;
+            if (tirerCouleur != null)
+            {
+                var (mesh, mat) = tirerCouleur();
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                mr.sharedMaterial = mat;
+            }
+            else
+            {
+                go.AddComponent<MeshFilter>().sharedMesh = Maillage(tirerCase(), Random.Range(0, 3));
+                mr.sharedMaterial = palette;
+            }
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var m = go.AddComponent<BrisurePierre>();
             m.taille = Vector3.one * tailleType * Random.Range(0.6f, 1.5f);
@@ -109,6 +130,22 @@ public class BrisurePierre : MonoBehaviour
             sol -= Time.deltaTime * 0.3f;
         }
         if (k >= 1f) Destroy(gameObject);
+    }
+
+    static readonly Dictionary<long, Mesh> maillagesUV = new Dictionary<long, Mesh>();
+
+    // Même caillou, toutes ses UV sur un seul point (une couleur relevée sur le modèle brisé).
+    static Mesh MaillageUV(Vector2 uv, int variante)
+    {
+        long cle = ((long)Mathf.RoundToInt(uv.x * 4096f) * 8192L + Mathf.RoundToInt(uv.y * 4096f)) * 4L + variante;
+        if (maillagesUV.TryGetValue(cle, out var m) && m != null) return m;
+        m = Object.Instantiate(Maillage(CasePierre, variante));
+        var uvs = new Vector2[m.vertexCount];
+        for (int i = 0; i < uvs.Length; i++) uvs[i] = uv;
+        m.uv = uvs;
+        m.name = "Morceau";
+        maillagesUV[cle] = m;
+        return m;
     }
 
     // Caillou à facettes : un octaèdre déformé, toutes ses UV sur une case de la palette (dégradé de la case).
