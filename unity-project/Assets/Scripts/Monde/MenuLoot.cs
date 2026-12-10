@@ -59,13 +59,24 @@ public class MenuLoot : MonoBehaviour
         var item = o.Objet;
         titreJoueur.text = $"Joueur {j.PlayerIndex}";
         nom.text = item.displayName;
-        float poids = item.consommable ? 0f : item.weight * j.NextWeightMultiplier;
-        infos.text = $"Poids {poids:0.#}   ·   {Capacite(item)}";
-        float total = j.TotalWeight + poids;
-        var palier = j.Settings.TierFor(total);
-        string max = GameSettings.MaxWeight > 0f ? $" / {GameSettings.MaxWeight:0.#}" : "";
-        string surcharge = GameSettings.MaxWeight > 0f && total > GameSettings.MaxWeight ? " · surchargé, encore plus lent" : "";
-        apres.text = $"Après : poids {total:0.#}{max} · {NomPalier(palier)}{surcharge}";
+        libelles[0].text = item.consommable ? "Boire" : "Prendre";
+        if (item.consommable)
+        {
+            // Potion : bue tout de suite si on la prend, elle ne pèse rien. On montre la vie après.
+            infos.text = Capacite(item);
+            float vie = Mathf.Min(j.MaxHealth, j.Health + item.Valeur(ItemEffect.Heal));
+            apres.text = $"Après : vie {vie:0} / {j.MaxHealth:0}";
+        }
+        else
+        {
+            float poids = item.weight * j.NextWeightMultiplier;
+            infos.text = $"Poids {poids:0.#}   ·   {Capacite(item)}";
+            float total = j.TotalWeight + poids;
+            var palier = j.Settings.TierFor(total);
+            string max = GameSettings.MaxWeight > 0f ? $" / {GameSettings.MaxWeight:0.#}" : "";
+            string surcharge = GameSettings.MaxWeight > 0f && total > GameSettings.MaxWeight ? " · surchargé, encore plus lent" : "";
+            apres.text = $"Après : poids {total:0.#}{max} · {NomPalier(palier)}{surcharge}";
+        }
         icone.sprite = item.icon;
         icone.gameObject.SetActive(item.icon != null);
         MettreAJourChoix();
