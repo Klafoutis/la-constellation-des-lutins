@@ -234,11 +234,16 @@ public abstract class Ennemi : MonoBehaviour, IDamageable, ICible
 
     public void TakeHit(float damage, PlayerStats attacker) => TakeHit(damage, attacker, NombreDeDegats.CouleurCoup);
 
+    // Boss à plusieurs phases : intouchable pendant une transition, et sa vie ne descend pas sous le seuil
+    // de la phase en cours (le coup qui l'y amène déclenche la transition).
+    protected virtual bool Invulnerable => false;
+    protected virtual float PlancherVie => float.MinValue;
+
     // Dégâts avec la couleur du chiffre affiché (brûlure orange, astral violet, glace bleue…).
     public void TakeHit(float damage, PlayerStats attacker, Color couleur)
     {
-        if (phase == Phase.Mort || damage <= 0f) return;
-        vie -= damage;
+        if (phase == Phase.Mort || damage <= 0f || Invulnerable) return;
+        vie = Mathf.Max(vie - damage, PlancherVie);
         NombreDeDegats.Afficher(transform.position + Vector3.up * 1.6f, damage, couleur);
         flashTouche = 0.1f;
         if (phase == Phase.Endormi) phase = Phase.Approche; // frappé avant le début : il se réveille

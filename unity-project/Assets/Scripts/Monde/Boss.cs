@@ -6,19 +6,17 @@ using UnityEngine;
 //   - anneau : il lance des projectiles tout autour de lui.
 // Sous 50 % de vie, il accélère et enchaîne deux anneaux. Plus de vie à deux joueurs.
 // À sa mort, la salle du boss se termine : l'étoile accrochée au mur peut être prise (Etoile).
-public class Boss : Ennemi
+public class Boss : BossBase
 {
     enum Etat { Attente, Ecrasement, PrepCharge, Charge, Anneau, Repos }
 
-    [Header("Boss")]
+    [Header("Attaques")]
     [SerializeField] float rayonEcrasement = 4.5f;
     [SerializeField] float vitesseCharge = 15f;
     [SerializeField] float degatsEcrasement = 20f;
     [SerializeField] float degatsCharge = 20f;
     [SerializeField] float degatsProjectile = 10f;
     [SerializeField] Projectile projectile;
-    [Tooltip("Vie multipliée par cette valeur quand deux lutins jouent")]
-    [SerializeField] float bonusVieDuo = 1.4f;
     [Tooltip("Visuel qui saute pendant l'écrasement (enfant)")]
     [SerializeField] Transform visuel;
 
@@ -28,10 +26,7 @@ public class Boss : Ennemi
     bool chargeTouche;
     int anneauxRestants;
     Transform disque, ligne;
-    float vieDepart;
 
-    public static Boss Actuel { get; private set; }
-    public float Vie01 => vieDepart > 0f ? Mathf.Clamp01(vie / vieDepart) : 0f;
     bool Phase2 => vie <= vieDepart * 0.5f;
     float Acceleration => Phase2 ? 1.3f : 1f;
 
@@ -47,7 +42,6 @@ public class Boss : Ennemi
     protected override void Awake()
     {
         base.Awake();
-        vieDepart = vie;
         disque = Marqueur(PrimitiveType.Cylinder, "Annonce écrasement");
         ligne = Marqueur(PrimitiveType.Cube, "Annonce charge");
         ligne.localScale = new Vector3(1.6f, 0.02f, 9f);
@@ -66,21 +60,6 @@ public class Boss : Ennemi
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         go.SetActive(false);
         return go.transform;
-    }
-
-    public override void Reveiller()
-    {
-        if (EstReveille) return;
-        var m = LutinsManager.Instance;
-        if (m != null && m.IsDuo) vie *= bonusVieDuo;
-        vieDepart = vie;
-        Actuel = this;
-        base.Reveiller();
-    }
-
-    void OnDestroy()
-    {
-        if (Actuel == this) Actuel = null;
     }
 
     protected override void OnMort()

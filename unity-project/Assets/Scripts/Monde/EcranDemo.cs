@@ -113,7 +113,10 @@ public class EcranDemo : MonoBehaviour
             case Ecran.ChoixSalle:
                 l.Add("Début de l'étage");
                 if (generateurChoisi != null)
+                {
                     foreach (var m in generateurChoisi.Banque.salles) l.Add(m != null ? m.NomSalle : "?");
+                    if (generateurChoisi.Banque.salleBoss != null) l.Add("Salle du boss");
+                }
                 else
                     foreach (var s in sallesEtage) l.Add(s.name);
                 break;
@@ -164,9 +167,10 @@ public class EcranDemo : MonoBehaviour
                 }
                 else if (generateurChoisi != null)
                 {
-                    if (i - 1 >= generateurChoisi.Banque.salles.Count) return;
-                    // La salle de la banque est posée seule, loin de l'étage ; les lutins arrivent juste derrière sa porte.
-                    var modele = generateurChoisi.Banque.salles[i - 1];
+                    var banque = generateurChoisi.Banque;
+                    if (i - 1 > banque.salles.Count || (i - 1 == banque.salles.Count && banque.salleBoss == null)) return;
+                    // La salle de la banque (ou celle du boss, en dernier) est posée seule, loin de l'étage ; les lutins arrivent juste derrière sa porte.
+                    var modele = i - 1 < banque.salles.Count ? banque.salles[i - 1] : banque.salleBoss;
                     AmenerLesLutins(generateurChoisi.TesterSalle(modele));
                     Commencer($"Test : étage {etageChoisi.Numero}, {modele.NomSalle}");
                 }
@@ -350,11 +354,11 @@ public class EcranDemo : MonoBehaviour
         if (modeTest != null)
             GUI.Label(new Rect(Screen.width - 620f * k, 60f * k, 600f * k, 40f * k), modeTest, petit);
 
-        var boss = Boss.Actuel;
+        var boss = BossBase.Actuel;
         if (boss != null && !boss.EstMort)
         {
             float w = 800f * k, x = (Screen.width - w) * 0.5f, y = Screen.height - 80f * k;
-            GUI.Label(new Rect(x, y - 36f * k, w, 34f * k), "Gardien de l'étoile", petit);
+            GUI.Label(new Rect(x, y - 36f * k, w, 34f * k), boss.NomAffiche, petit);
             Barre(new Rect(x, y, w, 24f * k), boss.Vie01, new Color(0.85f, 0.2f, 0.2f));
         }
     }

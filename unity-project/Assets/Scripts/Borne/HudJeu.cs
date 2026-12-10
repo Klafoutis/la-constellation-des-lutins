@@ -29,6 +29,8 @@ public class HudJeu : MonoBehaviour
     TextMeshProUGUI invitationJ2, chrono, etage;
     GameObject boss;
     RectTransform remplissageBoss;
+    TextMeshProUGUI titreBoss;
+    string dernierNomBoss;
     string dernierChrono;
     int dernierEtage = -1;
 
@@ -78,10 +80,14 @@ public class HudJeu : MonoBehaviour
         int e = s != null ? s.Etage : 1;
         if (e != dernierEtage) { dernierEtage = e; etage.text = $"Étage {e}"; }
 
-        var b = Boss.Actuel;
+        var b = BossBase.Actuel;
         bool combatBoss = b != null && !b.EstMort;
         boss.SetActive(combatBoss);
-        if (combatBoss) remplissageBoss.anchorMax = new Vector2(b.Vie01, 1f);
+        if (combatBoss)
+        {
+            remplissageBoss.anchorMax = new Vector2(b.Vie01, 1f);
+            if (b.NomAffiche != dernierNomBoss) { dernierNomBoss = b.NomAffiche; titreBoss.text = dernierNomBoss; }
+        }
     }
 
     // ---------- Panneau d'un lutin ----------
@@ -263,7 +269,7 @@ public class HudJeu : MonoBehaviour
         boss = new GameObject("Boss", typeof(RectTransform));
         boss.transform.SetParent(racine, false);
         Placer((RectTransform)boss.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(800f, 64f));
-        var titreBoss = Texte((RectTransform)boss.transform, "Gardien de l'étoile", 24, TextAlignmentOptions.Top, FontStyles.Bold);
+        titreBoss = Texte((RectTransform)boss.transform, "Gardien de l'étoile", 24, TextAlignmentOptions.Top, FontStyles.Bold);
         Etirer(titreBoss.rectTransform, 0f, 1f, 30f);
         remplissageBoss = Barre((RectTransform)boss.transform, new Vector2(0f, 0f), 800f, 22f, new Color(0.85f, 0.2f, 0.2f), 0f);
         boss.SetActive(false);
