@@ -21,6 +21,11 @@ les données sont des fichiers JSON dans `data/`.
    renvoient une erreur 403 (les `.htaccess` les protègent sous Apache ; avec un autre serveur, placer `data/`
    hors du dossier public et changer `dossier_donnees` dans `config.php`).
 5. Mettre à jour le site : recopier les fichiers, **sans** `config.php` ni `data/*.json`.
+   Avec `tar`, ajouter `--no-overwrite-dir` à l'extraction, sinon `data/` reprend les droits de la copie locale
+   et le serveur web ne peut plus y écrire. Si c'est arrivé : `sudo chmod 2770 data`.
+
+La page `avis/` (cible du QR code de la borne) enregistre les avis des joueurs dans `data/avis.json` ;
+on les lit et on les supprime dans le back-office.
 
 `config.php` et `data/*.json` ne sont jamais commités (`.gitignore`).
 
