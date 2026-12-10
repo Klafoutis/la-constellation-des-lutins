@@ -37,6 +37,7 @@ public static class BanqueSallesEtage2Builder
 
     static readonly Color SolPierre = new Color(0.42f, 0.47f, 0.4f);
     static readonly Color Noir = new Color(0.02f, 0.02f, 0.03f);
+    static readonly Color Terre = new Color(0.27f, 0.19f, 0.13f);
     static readonly Vector2Int[] CasesPierre = new Vector2Int[0];
     static readonly Vector2Int[] CasesBois = { new Vector2Int(7, 3) };
 
@@ -55,6 +56,22 @@ public static class BanqueSallesEtage2Builder
         if (!EditorUtility.DisplayDialog("Étage 2", "Refaire les 20 salles de l'étage 2 ? Les retouches à la main seront perdues.", "Reconstruire", "Annuler")) return;
         Construire(true);
         Debug.Log("Étage 2 : 20 salles reconstruites.");
+    }
+
+    // Refait seulement les salles demandées (numéros 1 à 20, ceux des fichiers) ; les autres prefabs et la banque
+    // ne sont pas touchés. Pour execute_code : BanqueSallesEtage2Builder.ReconstruireSalles(1, 9, 10).
+    public static void ReconstruireSalles(params int[] numeros)
+    {
+        Dossiers();
+        palette = AssetDatabase.LoadAssetAtPath<Material>("Assets/Modeles/Materiaux/Palette.mat");
+        var specs = Specs();
+        foreach (int n in numeros)
+        {
+            if (n < 1 || n > specs.Count) { Debug.LogWarning("Étage 2 : pas de salle " + n); continue; }
+            CreerSalle(specs[n - 1], n - 1, $"{DossierSalles}/{n:00}_{NomFichier(specs[n - 1].nom)}.prefab");
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("Étage 2 : salles reconstruites : " + string.Join(", ", numeros));
     }
 
     public static BanqueSalles Construire(bool ecraser)
@@ -120,8 +137,7 @@ public static class BanqueSallesEtage2Builder
         {
             new HabillageEtage.DecorMural { modele = M("Mobilier/Peau"), poids = 1f, echelle = 1f, hauteur = 0.5f },
             new HabillageEtage.DecorMural { modele = M("Mobilier/Tete_Bete"), poids = 1f, echelle = 1f, hauteur = 0f },
-            new HabillageEtage.DecorMural { modele = M("Decors/Panneau_Petit_Ancien"), poids = 1.2f, echelle = 1f, hauteur = 0f },
-            new HabillageEtage.DecorMural { modele = M("Decors/Panneau_Petit"), poids = 0.8f, echelle = 1f, hauteur = 0f },
+            // (Retour de Roman du 10/12 : plus de petits panneaux de planches, ils ressemblent à des portillons.)
         };
         EditorUtility.SetDirty(h);
     }
@@ -139,6 +155,9 @@ public static class BanqueSallesEtage2Builder
         public float bazar = 1f;      // densité du bazar au sol
         public bool murs = true;      // remplissage le long des murs
         public RectInt fosse;         // fosse creusée 1 m sous le sol (sol percé, parois, bord invisible) ; vide = aucune
+        public bool sombre;           // seules les lumières du décor : ni torches, ni lanternes, ni lumière d'ambiance
+        public bool terre;            // sol de terre battue (pas de dalles)
+        public RectInt gouffre;       // gouffre qui perce le sol (pas de sol dedans) ; vide = aucun
     }
 
     static RectInt R(int largeur, int profondeur) => new RectInt(-largeur / 2, -profondeur / 2, largeur, profondeur);
@@ -146,21 +165,19 @@ public static class BanqueSallesEtage2Builder
 
     static List<Spec> Specs() => new List<Spec>
     {
-        // 1. Dortoir : 7 gobelins couchés sur 16 paillasses (yeux fermés, des « z » qui montent), réveillés tous ensemble au premier coup.
-        new Spec { nom = "Dortoir", forme = ModeleSalle.Forme.Grande, rects = new[] { R(18, 12) }, coffre = new Vector3(0f, 0f, -3f), bazar = 0.4f,
+        // 1. Dortoir : 6 gobelins à l'épée couchés sur 12 paillasses (yeux fermés, des « z » qui montent), réveillés tous
+        // ensemble au premier coup. Retour de Roman (10/12) : plus petit, ni lanceurs ni gros gobelins.
+        new Spec { nom = "Dortoir", forme = ModeleSalle.Forme.Moyenne, rects = new[] { R(12, 10) }, coffre = new Vector3(0f, 0f, -2.5f), bazar = 0.4f,
             decor = c =>
             {
                 c.Add<DortoirGobelins>();
-                // 16 paillasses : deux rangées contre les murs N et S, deux rangées tête-bêche au milieu ; 7 dormeurs.
-                var xs = new[] { -7.6f, -5.9f, -4.2f, 4.2f, 5.9f, 7.6f };
-                foreach (float x in xs) { c.P("M:Paillasse", x, 4.85f, 0f); c.P("M:Paillasse", x, -4.85f, 0f); }
-                foreach (float x in new[] { -1.4f, 1.4f }) { c.P("M:Paillasse", x, 1.15f, 0f); c.P("M:Paillasse", x, -1.15f, 0f); }
-                c.Ennemi(Epee, -7.6f, 3.9f, 180f); c.Ennemi(Fioles, -4.2f, 3.9f, 180f); c.Ennemi(Epee, 5.9f, 3.9f, 180f);
-                c.Ennemi(Epee, -5.9f, -3.9f, 0f); c.Ennemi(Fioles, 7.6f, -3.9f, 0f);
-                c.Ennemi(Epee, -1.4f, 0.2f, 180f); c.Ennemi(Paves, 1.4f, -0.2f, 0f);
-                // Lits vides : couverture froissée (linge déchiré par terre), affaires du dormeur absent.
-                c.Kit("K:barrel_small", -2.8f, 5.3f, 0f, cassable: true); c.Kit("K:barrel_small", 2.8f, -5.3f, 0f, cassable: true);
-                c.P("M:Lanterne_Posee", -2.9f, 0f, 0f, false); c.P("M:Lanterne_Posee", 2.9f, 0f, 0f, false);
+                // 12 paillasses : deux rangées contre les murs N et S (hors des places de porte), deux tête-bêche au milieu.
+                foreach (float x in new[] { -5f, -3.6f, 3.6f, 5f }) { c.P("M:Paillasse", x, 3.85f, 0f); c.P("M:Paillasse", x, -3.85f, 0f); }
+                foreach (float x in new[] { -1.2f, 1.2f }) { c.P("M:Paillasse", x, 1.15f, 0f); c.P("M:Paillasse", x, -1.15f, 0f); }
+                c.Ennemi(Epee, -5f, 2.9f, 180f); c.Ennemi(Epee, 3.6f, 2.9f, 180f);
+                c.Ennemi(Epee, -3.6f, -2.9f, 0f); c.Ennemi(Epee, 5f, -2.9f, 0f);
+                c.Ennemi(Epee, -1.2f, 0.2f, 180f); c.Ennemi(Epee, 1.2f, -0.2f, 0f);
+                c.P("M:Lanterne_Posee", -2.5f, 0f, 0f, false); c.P("M:Lanterne_Posee", 2.5f, 0f, 0f, false);
             } },
 
         // 2. Cuisine : chaudron renversable au milieu, rats à la broche dans un coin.
@@ -213,10 +230,12 @@ public static class BanqueSallesEtage2Builder
                         var p = q * new Vector3(t, 0f, 4.05f);
                         c.P("R:Palissade", p.x, p.z, a + 180f);
                     }
-                // Trou de souris dans la paroi nord de la fosse, au fond.
+                // Trou de souris dans la paroi nord de la fosse, au fond ; les rats ressortent par celui du mur nord
+                // de la salle (retour de Roman du 10/12) et repartent par lui une fois la salle finie.
                 var trou = c.P("M:Trou_Souris", 1.4f, 2.98f, 180f, false, y: -1f);
+                var trouSalle = c.Mur('N', -4.5f, "M:Trou_Souris", 0.2f, false);
                 c.Rat(-0.8f, -0.3f, 90f, -1f); c.Rat(0.8f, -0.3f, -90f, -1f);
-                c.Add<AreneRats>().Definir(trou.transform);
+                c.Add<AreneRats>().Definir(trou.transform, null, trouSalle.transform);
                 foreach (var o in new[] { ("H:ribcage", -1.9f, 1.6f), ("H:skull", 1.8f, -1.9f), ("H:bone_A", -1.2f, -2f), ("H:bone_B", 2.1f, 0.8f),
                                           ("H:bone_C", -2.2f, -0.6f), ("H:skull", -0.4f, 2.1f), ("H:bone_A", 0.6f, -1.2f) })
                     c.Kit(o.Item1, o.Item2, o.Item3, o.Item2 * 50f, bloque: false, collision: false, y: -1f);
@@ -227,46 +246,48 @@ public static class BanqueSallesEtage2Builder
                 c.P("D:Feu_Tonneau", -7.5f, -6.4f, 0f); c.P("M:Pique_Cranes", -7.8f, 6.8f, 135f);
             } },
 
-        // 6. Taverne : un comptoir couvert de bouteilles, les tonneaux derrière, des tables partout, des bouteilles partout.
+        // 6. Taverne : le bar de fortune (plateau de planches sur trois tonneaux) devant l'étagère de caisses pleine de
+        // bouteilles ; des tables avec tabourets. Retour de Roman (10/12) : bouteilles mieux rangées (sur le bar et
+        // les tables, quelques-unes seulement par terre).
         new Spec { nom = "Taverne", forme = ModeleSalle.Forme.Moyenne, rects = new[] { R(14, 12) }, ennemis = N(3, 1, 1, 0), coffre = new Vector3(2.5f, 0f, -4.5f), bazar = 0.3f,
             decor = c =>
             {
-                // Le comptoir (deux longues tables bout à bout) devant le mur nord, à gauche de la porte possible.
-                var comptoir = new[] { c.Kit("K:table_long", -5.1f, 3.7f, 0f), c.Kit("K:table_long", -2.9f, 3.7f, 0f) };
-                foreach (var t in comptoir)
-                    for (int k = 0; k < 6; k++)
-                        c.Sur(t, Bouteilles[(k * 5 + (int)(t.transform.localPosition.x * 3)) & 7], -0.85f + k * 0.34f, (k % 2) * 0.12f - 0.06f);
-                c.Kit("K:keg_decorated", -6.2f, 5.3f, 90f); c.Kit("K:keg", -4.8f, 5.3f, 90f); c.Kit("K:keg", -3.4f, 5.3f, 90f);
-                c.Kit("K:stool", -5.3f, 2.6f, 10f, cassable: true); c.Kit("K:stool", -3.9f, 2.7f, -20f, cassable: true); c.Kit("K:stool", -2.5f, 2.6f, 30f, cassable: true);
-                // Étagère pleine de bouteilles contre le mur est.
-                var etagere = c.Kit("K:shelf_large", 6.6f, 3.4f, -90f);
-                for (int k = 0; k < 5; k++) c.Sur(etagere, Bouteilles[(k * 3) & 7], -0.7f + k * 0.35f, 0f);
+                c.Mur('N', -4.3f, "M:Bar_Etagere", 0.3f);
+                var bar = c.P("M:Bar_Comptoir", -4.1f, 3.3f, 180f);
+                for (int k = 0; k < 7; k++)
+                    c.Sur(bar, k % 3 == 1 ? "K:plate_small" : Bouteilles[(k * 3) & 7], -1.6f + k * 0.52f, (k % 2) * 0.16f - 0.08f);
+                c.Kit("K:stool", -5.4f, 2.4f, 10f, cassable: true); c.Kit("K:stool", -4.1f, 2.3f, -20f, cassable: true); c.Kit("K:stool", -2.8f, 2.4f, 30f, cassable: true);
                 c.Kit("K:barrel_large", 6.1f, 5.3f, 0f, cassable: true); c.Kit("K:barrel_small_stack", 6.3f, -5.2f, -90f, cassable: true);
-                // Quatre tables avec tabourets, bouteilles et chopes dessus.
-                foreach (var t in new[] { (-2.6f, -0.4f), (0.9f, 0.9f), (3.6f, -3.6f), (-4.6f, -3.8f) })
+                // Quatre tables avec tabourets : une bouteille ou deux et une assiette sur chacune.
+                foreach (var t in new[] { (-2.2f, -0.6f), (1.4f, 1.2f), (3.8f, -3.4f), (-4.6f, -3.6f) })
                 {
                     var table = c.Kit(t.Item1 > 0f ? "K:table_medium" : "K:table_small", t.Item1, t.Item2, t.Item1 * 13f);
-                    for (int k = 0; k < 4; k++)
-                        c.Sur(table, Bouteilles[(k + (int)(t.Item2 * 7 + 8)) & 7], -0.35f + k * 0.24f, (k % 2) * 0.22f - 0.11f);
+                    c.Sur(table, Bouteilles[(int)(t.Item2 * 7 + 8) & 7], -0.2f, 0.05f);
+                    c.Sur(table, Bouteilles[(int)(t.Item2 * 7 + 11) & 7], 0.18f, -0.1f);
+                    c.Sur(table, "K:plate_small", 0.02f, 0.2f);
                     c.Kit("K:stool", t.Item1 - 1.1f, t.Item2 + 0.2f, 0f, cassable: true, verifier: true);
                     c.Kit("K:stool", t.Item1 + 1.1f, t.Item2 - 0.2f, 40f, cassable: true, verifier: true);
                     c.Kit("K:stool", t.Item1 + 0.1f, t.Item2 - 1.1f, 70f, cassable: true, verifier: true);
                 }
                 c.P("M:Lanterne_Posee", 4.9f, 3.3f, 0f, false);
-                // Bouteilles vides par terre (elles cassent quand on marche dessus).
+                // Quelques bouteilles vides par terre, près des tables (elles cassent quand on marche dessus).
                 var h = new System.Random(66);
-                for (int k = 0; k < 18; k++)
-                    c.Kit(Bouteilles[k & 7], Mathf.Lerp(-6f, 6f, (float)h.NextDouble()), Mathf.Lerp(-5f, 2f, (float)h.NextDouble()), k * 47f,
+                for (int k = 0; k < 6; k++)
+                    c.Kit(Bouteilles[k & 7], Mathf.Lerp(-5f, 5f, (float)h.NextDouble()), Mathf.Lerp(-4.5f, 1.5f, (float)h.NextDouble()), k * 47f,
                           cassable: true, verifier: true, bloque: false);
             } },
 
-        // 7. Fresques taguées : couloir étroit, les gobelins peinturlurent les vieilles fresques.
-        new Spec { nom = "Fresques taguées", forme = ModeleSalle.Forme.Fine, rects = new[] { R(6, 16) }, ennemis = N(2, 2, 0, 0), coffre = new Vector3(0f, 0f, -5f),
+        // 7. Salle de la fresque : couloir étroit dont le mur du fond porte une grande fresque tissée (l'histoire des
+        // gobelins), en deux pans de part et d'autre de la place de la porte. Retours de Roman (10/12) : sans tags,
+        // motifs discrets et tissés, devant le mur, sur toute la longueur de la salle.
+        new Spec { nom = "Fresques taguées", forme = ModeleSalle.Forme.Fine, rects = new[] { R(6, 20) }, ennemis = N(2, 2, 0, 0), coffre = new Vector3(0f, 0f, -6f),
             decor = c =>
             {
-                c.Mur('E', 4.5f, "M:Peinture", 0.34f); c.Mur('E', -5f, "M:Peinture", 0.34f);
-                c.Mur('W', 5f, "R:Etai_Ancien", 0.12f);
+                c.Mur('E', -6.1f, "M:Tapisserie_Longue_A", 0.28f, false); c.Mur('E', 6.1f, "M:Tapisserie_Longue_B", 0.28f, false);
+                c.Mur('W', 5f, "R:Etai_Ancien", 0.22f);
+                c.Kit("H:bench", 1.6f, -5.5f, -90f, cassable: true); c.Kit("H:bench", 1.6f, 5.5f, -90f, cassable: true);
             } },
+
 
         // 8. Poste de guet : barricades et chevaux de frise, le guetteur au fond.
         new Spec { nom = "Poste de guet", forme = ModeleSalle.Forme.LargeCouloir, rects = new[] { R(10, 18) }, ennemis = N(2, 2, 1, 0), coffre = new Vector3(0f, 0f, -6f), bazar = 0.7f,
@@ -278,45 +299,55 @@ public static class BanqueSallesEtage2Builder
             } },
 
         // 9. Lavoir : l'ancienne fontaine sert de bassin ; les draps cachent les ennemis et se déchirent.
-        new Spec { nom = "Lavoir", forme = ModeleSalle.Forme.Moyenne, rects = new[] { R(12, 10) }, ennemis = N(3, 1, 0, 0), coffre = new Vector3(-3.5f, 0f, -3f), bazar = 0.6f,
+        // Retour de Roman (10/12) : plus grand (16 × 12 au lieu de 12 × 10), plus de cordes à linge.
+        new Spec { nom = "Lavoir", forme = ModeleSalle.Forme.Grande, rects = new[] { R(16, 12) }, ennemis = N(4, 1, 0, 0), coffre = new Vector3(-4.5f, 0f, -3.5f), bazar = 0.6f,
             decor = c =>
             {
                 c.Kit("E1:Fontaine", 0f, 0f, 0f, 1f);
-                c.Linge(-3.8f, 3f, 0f); c.Linge(3.8f, -3f, 0f); c.Linge(4.3f, 2.8f, 90f);
+                // Retour de Roman (10/12) : trop de draps, on circulait mal ; trois cordes, loin du bassin et des portes.
+                c.Linge(-4.6f, 3.6f, 0f); c.Linge(4.6f, -3.6f, 0f); c.Linge(-6.2f, -2.8f, 90f);
             } },
 
         // 10. Champignonnière : touffes luisantes qui lâchent un nuage toxique quand on les frappe.
-        new Spec { nom = "Champignonnière", forme = ModeleSalle.Forme.Moyenne, rects = new[] { R(12, 12) }, ennemis = N(2, 2, 0, 0), coffre = new Vector3(0f, 0f, 0f), bazar = 0.4f,
+        // Retour de Roman (10/12) : sol de terre, moins de touffes, aucune autre lumière que les champignons ;
+        // on marche à travers les touffes (ChampignonToxique les rend traversables), dégâts du nuage réduits.
+        new Spec { nom = "Champignonnière", forme = ModeleSalle.Forme.Moyenne, rects = new[] { R(12, 12) }, ennemis = N(2, 2, 0, 0), coffre = new Vector3(0f, 0f, 0f), bazar = 0.3f,
+            sombre = true, terre = true,
             decor = c =>
             {
-                foreach (var t in new[] { ("Grande", -3.8f, 3.6f), ("Grande", 3.8f, -3.4f), ("Grande", 4f, 4f),
-                                          ("Moyenne", -2.6f, 1.6f), ("Moyenne", -4.3f, -3.9f), ("Moyenne", 1.6f, -1.2f), ("Moyenne", -1.2f, -2.2f),
-                                          ("Petite", 1.2f, 2.4f), ("Petite", -1.4f, 0.2f), ("Petite", 4.4f, -4.6f), ("Petite", -4.6f, 4.6f), ("Petite", 3f, 2.8f) })
-                    c.P("V:Touffe_" + t.Item1, t.Item2, t.Item3, t.Item2 * 37f % 360f).AddComponent<ChampignonToxique>();
+                foreach (var t in new[] { ("Grande", -3.8f, 3.6f), ("Grande", 3.8f, -3.4f), ("Moyenne", -2.6f, -3f),
+                                          ("Moyenne", 3.2f, 3.4f), ("Petite", -1.2f, 0.4f), ("Petite", 1.6f, -1.2f) })
+                    c.P("V:Touffe_" + t.Item1, t.Item2, t.Item3, t.Item2 * 37f % 360f, false).AddComponent<ChampignonToxique>();
             } },
 
-        // 11. Pont de planches : le vieux pont de pierre remplacé par des planches au-dessus du vide.
-        new Spec { nom = "Pont de planches", forme = ModeleSalle.Forme.Fine, rects = new[] { R(6, 18) }, ennemis = N(3, 0, 1, 0), coffre = new Vector3(0f, 0f, -7.5f), bazar = 0.25f, murs = false,
+        // 11. Pont de planches. Retour de Roman (10/12) : un gouffre traverse toute la salle (6 m de large) ; on passe
+        // sur un pont suspendu de planches, avec ses cordes et ses poteaux ; le sol s'arrête au bord du gouffre.
+        new Spec { nom = "Pont de planches", forme = ModeleSalle.Forme.LargeCouloir, rects = new[] { R(10, 16) }, ennemis = N(3, 0, 1, 0), coffre = new Vector3(0f, 0f, -6f), bazar = 0.4f,
+            gouffre = new RectInt(-5, -3, 10, 6),
             decor = c =>
             {
-                c.Vide(new RectInt(-3, -6, 1, 12));
-                c.Vide(new RectInt(2, -6, 1, 12));
-                for (int k = 0; k < 7; k++)
-                    foreach (float x in new[] { -1f, 1f })
-                        c.P(k % 3 == 1 ? "D:Plancher_Ancien" : "D:Plancher", x, -5.25f + k * 1.75f, (k % 2) * 180f, false);
-                c.P("D:Etai", -2.4f, -6.8f, 0f); c.P("D:Etai", 2.4f, 6.8f, 180f);
-                c.P("D:Torche_Racines", 2.4f, -8.2f, -45f); c.P("D:Torche_Racines", -2.4f, 8.2f, 135f);
-                c.P("D:Pile_Planches", -1.8f, 8.4f, 0f, false); c.P("R:Fagots", 1.9f, -6.4f, 0f);
-                c.Kit("K:barrel_small", -2.3f, -8.3f, 20f, cassable: true); c.Kit("K:barrel_small", 2.3f, 8.3f, 0f, cassable: true);
+                c.P("M:Gouffre_Pont", 0f, 0f, 0f, false, y: -HautDalles);
+                c.P("M:Pont_Suspendu", 0f, 0f, 0f, false, y: -HautDalles);
+                c.Gouffre(new RectInt(-5, -3, 4, 6), new RectInt(1, -3, 4, 6), new RectInt(-1, -3, 2, 6));
+                c.P("D:Torche_Racines", 2f, -4.2f, -45f); c.P("D:Torche_Racines", -2f, 4.2f, 135f);
+                c.P("D:Pile_Planches", -3.2f, 4.4f, 0f, false); c.P("R:Fagots", 3.3f, -4.6f, 0f);
+                c.Kit("K:barrel_small", -2.3f, -4.2f, 20f, cassable: true); c.Kit("K:barrel_small", 3f, 4.3f, 0f, cassable: true);
             } },
+
 
         // 12. Élevage de rats : enclos de palissades, feu de camp.
+        // Retour de Roman (10/12) : la palissade de devant est la porte de l'enclos ; cassée, elle libère les rats qui
+        // mordent les gobelins (AreneRats avec enclos), puis filent dans leur trou au fond de l'enclos.
         new Spec { nom = "Élevage de rats", forme = ModeleSalle.Forme.Petite, rects = new[] { R(10, 10) }, ennemis = N(3, 0, 0, 0), coffre = new Vector3(2f, 0f, -2f), bazar = 0.8f,
             decor = c =>
             {
-                c.P("R:Palissade", -3.2f, 1.2f, 0f); c.P("R:Palissade", -1.2f, 3.2f, -90f);
+                var porte = c.P("R:Palissade", -3.2f, 1.2f, 0f).AddComponent<DecorCassable>();
+                porte.Definir(null, null, Vector3.zero, CasesBois);
+                c.P("R:Palissade", -1.2f, 3.2f, -90f);
                 c.Bloquer(-5, 1, 4, 4);
-                c.RatDecor(-3.8f, 3.6f, 30f); c.RatDecor(-2.8f, 2.6f, 200f);
+                var trou = c.P("M:Trou_Souris", -3.8f, 4.75f, 180f, false);
+                c.Rat(-3.8f, 3.3f, 30f); c.Rat(-2.6f, 2.5f, 200f); c.Rat(-4.2f, 2.2f, 120f);
+                c.Add<AreneRats>().Definir(trou.transform, porte);
                 c.P("D:Feu_Pierres", 3.4f, -3.4f, -135f);
             } },
 
@@ -331,19 +362,21 @@ public static class BanqueSallesEtage2Builder
                 c.Kit("K:sword_shield_broken", 4.8f, 3f, -60f, bloque: false, collision: false);
             } },
 
-        // 14. Chapelle détournée : statues décapitées, autel devenu table de banquet.
+        // 14. Chapelle détournée : statues décapitées, autel devenu table de banquet, vieux tapis rouge taché jusqu'à l'autel.
         new Spec { nom = "Chapelle détournée", forme = ModeleSalle.Forme.Moyenne, rects = new[] { R(12, 14) }, ennemis = N(3, 2, 0, 0), coffre = new Vector3(0f, 0f, -3f), bazar = 0.6f,
             decor = c =>
             {
+                c.P("M:Tapis_Tache", 0f, 2.1f, 0f, false);
                 c.Kit("E1:Autel", 0f, 6.1f, 0f, 1f);
                 c.Kit("K:plate_food_A", -0.8f, 6.1f, 0f, bloque: false, collision: false, y: 1.3f);
                 c.Kit("K:plate_food_B", 0.8f, 6.1f, 0f, bloque: false, collision: false, y: 1.3f);
                 c.Statue("E1:Statue_Bouclier_Dormante", -4.6f, 5.6f, 180f); c.Statue("E1:Statue_DeuxEpees_Dormante", 4.6f, 5.6f, 180f);
                 c.Statue("E1:Statue_DeuxEpees_Dormante", -5f, -4.5f, 90f); c.Statue("E1:Statue_Bouclier_Dormante", 5f, -4.5f, -90f);
-                foreach (float x in new[] { -2.2f, 2.2f }) foreach (float z in new[] { -3f, 0.5f })
+                foreach (float x in new[] { -2.4f, 2.4f }) foreach (float z in new[] { -3f, 0.5f })
                     c.Kit("H:bench", x, z, 0f, cassable: true);
                 c.Kit("H:shrine_candles", -5.2f, 1.5f, 90f);
             } },
+
 
         // 15. Salle des trophées : peaux, os et têtes des bêtes chassées dans la tour.
         new Spec { nom = "Salle des trophées", forme = ModeleSalle.Forme.Fine, rects = new[] { R(10, 14) }, ennemis = N(3, 0, 1, 0), coffre = new Vector3(0f, 0f, -4f),
@@ -355,36 +388,53 @@ public static class BanqueSallesEtage2Builder
                 c.P("M:Pique_Cranes", -4.1f, 6.1f, 135f); c.P("M:Pique_Cranes", 4.1f, -6.1f, -45f);
                 c.Kit("H:post_skull", -4.2f, -3.6f, 90f);
                 c.Kit("H:ribcage", 2.2f, 5.2f, 0f, bloque: false, collision: false);
+                c.P("M:Peau_Ours", 0f, 0f, 15f, false); // retour de Roman (10/12) : immense peau d'ours au milieu
             } },
 
-        // 16. Dépotoir (en L) : ordures et os, ennemis cachés derrière l'angle.
-        new Spec { nom = "Dépotoir", forme = ModeleSalle.Forme.EnL, rects = new[] { new RectInt(-6, -6, 12, 6), new RectInt(-6, 0, 6, 6) }, ennemis = N(3, 1, 0, 0), coffre = new Vector3(2f, 0f, -3f), bazar = 1.3f,
+        // 16. Dépotoir (en L) : un grand tas d'ordures qui s'étale sur le sol (comme le tas d'or du butin), os, ennemis
+        // cachés derrière l'angle.
+        new Spec { nom = "Dépotoir", forme = ModeleSalle.Forme.EnL, rects = new[] { new RectInt(-6, -6, 12, 6), new RectInt(-6, 0, 6, 6) }, ennemis = N(3, 1, 0, 0), coffre = new Vector3(-3f, 0f, 2.5f), bazar = 1.1f,
             decor = c =>
             {
                 c.Kit("K:floor_dirt_large", 3f, -3f, 0f, bloque: false, collision: false);
                 c.Kit("K:floor_dirt_large", -3f, 3f, 90f, bloque: false, collision: false);
+                // Retours de Roman (10/12) : on gravit la montagne d'ordures, et la salle est plus sale.
+                c.P("M:Tas_Ordures", 2.2f, -3f, 10f, false);
+                c.Bloquer(0, -5, 5, 4); // le cœur de la butte (ses pentes restent libres)
+                foreach (var o in new[] { (-3.2f, -3.4f, 0f), (4.2f, -1.2f, 120f), (-3f, 3.2f, 60f), (-0.6f, -0.4f, 200f) })
+                    c.P("M:Ordures_Sol", o.Item1, o.Item2, o.Item3, false);
                 c.Kit("K:rubble_half", -5f, 5.2f, 90f);
-                c.Kit("K:table_long_broken", 5f, -1.2f, 90f);
+                c.Kit("K:table_long_broken", -4.6f, -1.6f, 90f);
             } },
 
-        // 17. Salle du conseil : quatre sièges, un par chef (ils annoncent le boss).
-        new Spec { nom = "Salle du conseil", forme = ModeleSalle.Forme.Moyenne, rects = new[] { R(14, 12) }, ennemis = N(3, 1, 0, 1), coffre = new Vector3(0f, 0f, -2.5f), bazar = 0.6f,
+        // 17. Salle du conseil : grande salle (18 x 16). Retour de Roman (10/12) : les quatre trônes des chefs au milieu,
+        // autour d'une grande table ancienne gravée (M:Table_Conseil) posée sur le tapis taché ; des tapisseries aux
+        // murs du fond ; de vieilles statues de la tour le long des murs.
+        new Spec { nom = "Salle du conseil", forme = ModeleSalle.Forme.Grande, rects = new[] { R(18, 16) }, ennemis = N(4, 1, 0, 1), coffre = new Vector3(0f, 0f, -5.5f), bazar = 0.4f,
             decor = c =>
             {
-                c.P("M:Siege_Ferraille", -5.2f, 5.6f, 180f); c.P("M:Siege_Fioles", -3.3f, 5.6f, 180f);
-                c.P("M:Siege_Pierre", 3.3f, 5.5f, 180f); c.P("M:Siege_Piques", 5.2f, 5.6f, 180f);
-                c.Kit("K:table_long_decorated_A", 0f, 2.2f, 90f);
-                c.Kit("K:chest_gold", -6f, -5f, 45f);
+                c.P("M:Tapis_Tache", 0f, 0.5f, 90f, false);
+                c.P("M:Table_Conseil", 0f, 0.5f, 0f);
+                c.P("M:Siege_Ferraille", -3.2f, 0.5f, 90f); c.P("M:Siege_Pierre", 3.2f, 0.5f, -90f);
+                c.P("M:Siege_Fioles", -0.9f, 2.4f, 180f); c.P("M:Siege_Piques", 0.9f, -1.4f, 0f);
+                c.Mur('N', -5.2f, "M:Tapisserie_Arrivee", 0.28f, false); c.Mur('N', 5.2f, "M:Tapisserie_Conquete", 0.28f, false);
+                c.Mur('E', 5.6f, "M:Tapisserie_Butin", 0.28f, false); c.Mur('E', -5.6f, "M:Tapisserie_Arrivee", 0.28f, false);
+                c.P("D:Feu_Tonneau", -5.2f, 4.6f, 0f); c.P("D:Feu_Tonneau", 5.2f, -3.6f, 0f);
+                c.Statue("E1:Statue_Bouclier_Dormante", -7.4f, 3.2f, 90f); c.Statue("E1:Statue_DeuxEpees_Dormante", 7.4f, 3.4f, -90f);
+                c.Statue("E1:Statue_DeuxEpees_Dormante", -7.4f, -4f, 90f); c.Statue("E1:Statue_Bouclier_Dormante", 3.4f, 7f, 180f);
+                c.Kit("K:chest_gold", -8f, -7f, 45f);
             } },
 
-        // 18. Garde-manger : tonneaux, réserves, pièges à loup visibles qui immobilisent un instant.
-        new Spec { nom = "Garde-manger", forme = ModeleSalle.Forme.Fine, rects = new[] { R(8, 14) }, ennemis = N(3, 1, 0, 0), coffre = new Vector3(0f, 0f, -5f), bazar = 0.6f,
+        // 18. Garde-manger : étals de nourriture contre le mur du fond, réserves, pièges à loup visibles qui immobilisent un instant.
+        new Spec { nom = "Garde-manger", forme = ModeleSalle.Forme.Fine, rects = new[] { R(8, 14) }, ennemis = N(3, 1, 0, 0), coffre = new Vector3(0f, 0f, -5f), bazar = 0.5f,
             decor = c =>
             {
-                foreach (var p in new[] { (-1.4f, -3.5f, 20f), (1.6f, -0.5f, -30f), (-1f, 2.5f, 70f), (1.5f, 5f, 0f), (0f, -5.5f, 45f) })
+                c.Mur('E', 4.4f, "M:Etal_Nourriture", 0.5f); c.Mur('E', -4.4f, "M:Etal_Nourriture", 0.5f);
+                foreach (var p in new[] { (-1.4f, -3.5f, 20f), (0.8f, -0.5f, -30f), (-1f, 2.5f, 70f), (0.6f, 5f, 0f), (0f, -5.5f, 45f) })
                     c.P("M:Piege", p.Item1, p.Item2, p.Item3, false).AddComponent<PiegeALoup>();
-                c.Kit("K:shelves", -3.7f, 4.2f, 90f); c.Kit("K:shelves", 3.7f, -4.2f, -90f);
+                c.Kit("K:shelves", -3.7f, 4.2f, 90f);
             } },
+
 
         // 19. Peinture de guerre : pots de couleur, miroirs volés, tags.
         new Spec { nom = "Peinture de guerre", forme = ModeleSalle.Forme.Petite, rects = new[] { R(8, 10) }, ennemis = N(3, 0, 0, 0), coffre = new Vector3(0f, 0f, -2f),
@@ -394,16 +444,17 @@ public static class BanqueSallesEtage2Builder
                 c.Kit("K:stool", 0.5f, 2.6f, 20f, cassable: true);
             } },
 
-        // 20. Marché aux puces : étals en planches couverts d'objets volés aux villageois.
-        new Spec { nom = "Marché aux puces", forme = ModeleSalle.Forme.Moyenne, rects = new[] { R(12, 12) }, ennemis = N(3, 1, 1, 0), coffre = new Vector3(0f, 0f, -1f), bazar = 0.8f,
+        // 20. Marché aux puces : étals à auvent de toile rayée couverts d'objets volés aux villageois.
+        new Spec { nom = "Marché aux puces", forme = ModeleSalle.Forme.Moyenne, rects = new[] { R(12, 12) }, ennemis = N(3, 1, 1, 0), coffre = new Vector3(0f, 0f, -2.5f), bazar = 0.7f,
             decor = c =>
             {
-                c.Kit("K:table_long_decorated_A", -5f, 3.6f, 0f); c.Kit("K:table_medium_decorated_A", 5f, -3.6f, 0f);
-                c.Kit("K:table_long_decorated_A", 0f, 1.5f, 90f);
-                c.P("M:Lanterne_Posee", -5f, 3f, 0f, false, y: 0.95f);
-                c.Kit("K:trunk_medium_A", -4.6f, -5.2f, 0f, cassable: true); c.Kit("K:trunk_small_A", 4.6f, 5.2f, 160f, cassable: true);
+                c.Mur('N', -4.2f, "M:Etal_Marche_Rouge", 0.55f); c.Mur('N', 4.2f, "M:Etal_Marche_Bleu", 0.55f);
+                c.Mur('E', -4.1f, "M:Etal_Marche_Vert", 0.55f);
+                c.P("M:Etal_Marche_Rouge", -1.2f, 1.2f, 160f);
+                c.Kit("K:trunk_medium_A", -4.6f, -5.2f, 0f, cassable: true); c.Kit("K:trunk_small_A", 1.8f, 2.6f, 160f, cassable: true);
                 c.Kit("H:pumpkin_orange", 2f, -1.5f, 0f, cassable: true);
             } },
+
     };
 
     // ---------- Salle de départ (retour de Roman : pas le hall de l'étage 1) ----------
@@ -513,6 +564,7 @@ public static class BanqueSallesEtage2Builder
         public readonly List<RectInt> bloquees = new List<RectInt>();
         public readonly List<Vector2> occupees = new List<Vector2>();
         public int lanternes;
+        public bool sombre;
 
         public T Add<T>() where T : Component => racine.gameObject.AddComponent<T>();
 
@@ -567,21 +619,11 @@ public static class BanqueSallesEtage2Builder
             return go;
         }
 
-        // Les planchers bouchent un trou du sol : un trou noir un peu plus grand dépasse tout autour.
+        // Les planchers sont posés sur les dalles (retour de Roman du 10/12 : plus de plaque noire de « trou » dessous).
         void TrouSousPlancher(GameObject planche)
         {
             var b = BornesLocales(planche);
             planche.transform.localPosition += Vector3.up * (0.015f - Mathf.Min(0f, b.min.y));
-            var trou = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            trou.name = "Trou sous les planches";
-            Object.DestroyImmediate(trou.GetComponent<Collider>());
-            trou.transform.SetParent(decor, false);
-            trou.transform.localRotation = planche.transform.localRotation * Quaternion.Euler(0f, 7f, 0f);
-            trou.transform.localPosition = new Vector3(planche.transform.localPosition.x, HautDalles + 0.004f, planche.transform.localPosition.z);
-            trou.transform.localScale = new Vector3(b.size.x * 1.15f, 0.006f, b.size.z * 1.12f);
-            var r = trou.GetComponent<Renderer>();
-            r.sharedMaterial = Materiau(Noir);
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         // Modèle d'un pack (K: KayKit Dungeon, H: KayKit Halloween, à l'échelle 0,5) ou de l'étage 1 (E1:, échelle 1),
@@ -644,21 +686,19 @@ public static class BanqueSallesEtage2Builder
         public void Linge(float x, float z, float yaw)
         {
             var l = P("M:Linge", x, z, yaw);
-            l.AddComponent<DecorCassable>().Definir(Prefab("M:Linge_Dechire"), null, Vector3.zero, CasesBois);
+            var dc = l.AddComponent<DecorCassable>();
+            dc.Definir(Prefab("M:Linge_Dechire"), null, Vector3.zero, CasesBois);
+            dc.SansMorceaux(); // le drap se déchire, rien ne vole
         }
 
         // Statue décapitée de l'étage 1 (éclate en pierre).
         public void Statue(string cle, float x, float z, float yaw) => Kit(cle, x, z, yaw, 1f, cassable: true);
 
-        // Rat de l'arène (RatArene) : collision en déclencheur pour être frappé, sans bloquer personne.
+        // Rat de l'arène et de l'élevage (RatArene).
         public RatArene Rat(float x, float z, float yaw, float y = 0f)
         {
             var go = P("V:Rat", x, z, yaw, false, y);
-            var bc = go.AddComponent<BoxCollider>();
-            bc.isTrigger = true;
-            bc.center = new Vector3(0f, 0.4f, -0.2f);
-            bc.size = new Vector3(0.8f, 0.8f, 1.6f);
-            return go.AddComponent<RatArene>();
+            return go.AddComponent<RatArene>(); // immortel : aucune collision, les coups ne le touchent pas
         }
 
         // Rat de l'élevage : décor vivant (attente), cassable.
@@ -697,6 +737,24 @@ public static class BanqueSallesEtage2Builder
         }
 
         public void Bloquer(int x, int z, int w, int h) => bloquees.Add(new RectInt(x, z, w, h));
+
+        // Gouffre (modèle posé à part) : bords invisibles au-dessus des parties vides, sol invisible sous le pont.
+        public void Gouffre(RectInt vide1, RectInt vide2, RectInt pont)
+        {
+            foreach (var r in new[] { vide1, vide2 })
+            {
+                var bord = new GameObject("Bord du gouffre (invisible)").AddComponent<BoxCollider>();
+                bord.transform.SetParent(decor, false);
+                bord.transform.localPosition = new Vector3(r.center.x, 1f, r.center.y);
+                bord.size = new Vector3(r.width, 2f, r.height);
+                bloquees.Add(r);
+                solides.Add(new Rect(r.x, r.y, r.width, r.height));
+            }
+            var sol = new GameObject("Sol du pont (collision)").AddComponent<BoxCollider>();
+            sol.transform.SetParent(racine, false);
+            sol.transform.localPosition = new Vector3(pont.center.x, -0.1f, pont.center.y);
+            sol.size = new Vector3(pont.width, 0.2f, pont.height);
+        }
 
         void BloquerBornes(GameObject go)
         {
@@ -755,20 +813,24 @@ public static class BanqueSallesEtage2Builder
         T Tirer<T>(T[] liste) => liste[hasard.Next(liste.Length)];
 
         // Objets contre les murs du fond (N, E : murs hauts) — clé, largeur, distance au mur.
+        // Distances au mur : la face des pierres du mur habillé est à 0,2 m de son axe (epaisseurVisuelle 0,4) ; les
+        // planches doivent être devant (retour de Roman du 10/12 : des pierres passaient au travers).
         static readonly (string cle, float largeur, float d)[] MursHauts =
         {
-            ("D:Panneau", 1.8f, 0.03f), ("D:Panneau_Ancien", 2.6f, 0.03f), ("D:Panneau_Petit", 1.2f, 0.03f), ("D:Panneau_Petit_Ancien", 1.2f, 0.03f),
-            ("R:Breche_Petite", 1.6f, 0.1f), ("R:Breche_Grande", 2.7f, 0.1f), ("R:Breche_Petite", 1.6f, 0.1f),
-            ("R:Etai_Recent", 0.6f, 0.12f), ("R:Etai_Ancien", 0.7f, 0.12f), ("D:Etai", 1.6f, 0.03f),
-            ("K:barrel_small_stack", 1.1f, 0.6f), ("K:barrel_large", 0.9f, 0.5f), ("K:barrel_large", 0.8f, 0.45f), ("K:shelves", 1f, 0.3f),
-            ("R:Fagots", 2.1f, 0.45f), ("D:Pile_Poutres", 2.2f, 0.6f), ("M:Lanterne_Murale", 0.6f, 0.46f),
+            // Retours de Roman (10/12) : plus de réparations, plus de petits panneaux (ils font portillons), plus de poutres.
+            ("D:Panneau", 1.8f, 0.21f), ("D:Panneau_Ancien", 2.6f, 0.28f),
+            ("R:Breche_Petite", 1.6f, 0.23f), ("R:Breche_Grande", 2.7f, 0.23f), ("R:Breche_Petite", 1.6f, 0.23f), ("R:Breche_Grande", 2.7f, 0.23f),
+            ("R:Etai_Recent", 0.6f, 0.22f), ("R:Etai_Ancien", 0.7f, 0.22f), ("D:Etai", 1.6f, 0.13f), ("R:Etai_Recent", 0.6f, 0.22f), ("R:Etai_Ancien", 0.7f, 0.22f),
+            ("R:Portique_Ancien", 3.3f, 0.48f), ("R:Portique_Recent", 3.3f, 0.37f), ("R:Portique_Ancien", 3.3f, 0.48f),
+            ("K:barrel_small_stack", 1.1f, 0.6f), ("K:barrel_large", 0.9f, 0.5f), ("K:shelves", 1f, 0.3f),
+            ("R:Fagots", 2.1f, 0.45f), ("D:Pile_Poutres", 2.2f, 0.6f), ("D:Pile_Poutres", 2.2f, 0.6f), ("M:Lanterne_Murale", 0.6f, 0.46f),
         };
         // Objets contre les murs côté caméra (S, W : murs bas, coupés à 1 m).
         static readonly (string cle, float largeur, float d)[] MursBas =
         {
             ("K:barrel_small", 0.55f, 0.35f), ("K:barrel_small_stack", 1f, 0.35f), ("K:barrel_small", 0.55f, 0.35f), ("K:barrel_large", 0.8f, 0.45f),
             ("K:keg", 1f, 0.55f), ("R:Fagots", 2.1f, 0.45f), ("D:Pile_Planches", 2.1f, 0.6f), ("D:Barricade", 2.4f, 0.5f),
-            ("K:trunk_small_A", 0.7f, 0.4f), ("H:bench", 1f, 0.4f),
+            ("K:trunk_small_A", 0.7f, 0.4f), ("H:bench", 1f, 0.4f), ("D:Pile_Poutres", 2.2f, 0.6f), ("D:Pile_Poutres", 2.2f, 0.6f),
         };
         // Bazar au sol, au milieu : tout casse d'un coup.
         static readonly string[] Bazar =
@@ -783,7 +845,7 @@ public static class BanqueSallesEtage2Builder
             ReserverPortes();
             if (murs)
             {
-                Torches();
+                if (!sombre) Torches();
                 foreach (var r in rects)
                     foreach (char cote in new[] { 'N', 'E', 'S', 'W' })
                         RemplirMur(r, cote);
@@ -808,7 +870,7 @@ public static class BanqueSallesEtage2Builder
             while (t < b - 0.5f && essais++ < 40)
             {
                 var o = Tirer(liste);
-                if (o.cle == "M:Lanterne_Murale" && lanternes >= 2) continue;
+                if (o.cle == "M:Lanterne_Murale" && (lanternes >= 2 || sombre)) continue;
                 float debut = t, fin = t + o.largeur;
                 if (fin > b - 0.4f) { t += 0.4f; continue; }
                 if (fin > milieu - DemiPorte && debut < milieu + DemiPorte) { t = milieu + DemiPorte + 0.1f; continue; }
@@ -852,13 +914,13 @@ public static class BanqueSallesEtage2Builder
 
             // Planchers et trous rapiécés (on marche dessus), un peu d'os.
             var plaques = new List<Vector2>();
-            int nPlaques = Mathf.Max(1, Mathf.RoundToInt(aire / 40f * Mathf.Clamp(densite, 0.5f, 1.2f)));
+            int nPlaques = Mathf.Max(2, Mathf.RoundToInt(aire / 20f * Mathf.Clamp(densite, 0.5f, 1.2f)));
             for (int k = 0, essais = 0; k < nPlaques && essais < 200; essais++)
             {
                 var r = rects[hasard.Next(rects.Length)];
                 float x = Hasard(r.xMin + 1.4f, r.xMax - 1.4f), z = Hasard(r.yMin + 1.4f, r.yMax - 1.4f);
                 bool loin = true;
-                foreach (var q in plaques) if (Vector2.Distance(q, new Vector2(x, z)) < 3f) { loin = false; break; }
+                foreach (var q in plaques) if (Vector2.Distance(q, new Vector2(x, z)) < 2.2f) { loin = false; break; }
                 if (!loin || !Libre(x, z, 0.6f)) continue;
                 plaques.Add(new Vector2(x, z));
                 string cle = Tirer(new[] { "R:Rapiecage_Sol", "R:Rapiecage_Sol", "D:Plancher", "D:Plancher_Ancien" });
@@ -964,8 +1026,12 @@ public static class BanqueSallesEtage2Builder
     static GameObject CreerSalle(Spec s, int index, string chemin)
     {
         var racine = new GameObject(s.nom);
-        Sol(racine.transform, s.rects, s.fosse);
-        var c = new Ctx { racine = racine.transform, rects = s.rects, principale = s.rects[0], hasard = new System.Random(2000 + index) };
+        Sol(racine.transform, s.rects, s.fosse, s.gouffre);
+        // Sol de terre : le cube ne s'appelle plus « Sol », l'habillage n'y pose ni dalles ni herbes.
+        if (s.terre)
+            foreach (Transform t in racine.transform)
+                if (t.name == "Sol") { t.name = "Sol de terre"; t.GetComponent<Renderer>().sharedMaterial = Materiau(Terre); }
+        var c = new Ctx { racine = racine.transform, rects = s.rects, principale = s.rects[0], hasard = new System.Random(2000 + index), sombre = s.sombre };
         c.decor = new GameObject("Decor").transform;
         c.decor.SetParent(racine.transform, false);
         c.ennemis = new GameObject("Ennemis").transform;
@@ -988,7 +1054,9 @@ public static class BanqueSallesEtage2Builder
         c.Habiter(s.bazar, s.murs);
 
         if (racine.GetComponent<Salle>() == null) racine.AddComponent<Salle>();
-        racine.AddComponent<ModeleSalle>().Definir(s.nom, s.forme, s.rects, c.bloquees.ToArray(), s.coffre, false);
+        var modele = racine.AddComponent<ModeleSalle>();
+        modele.Definir(s.nom, s.forme, s.rects, c.bloquees.ToArray(), s.coffre, false);
+        modele.RendreSombre(s.sombre);
         var prefab = PrefabUtility.SaveAsPrefabAsset(racine, chemin);
         Object.DestroyImmediate(racine);
         return prefab;
@@ -1023,11 +1091,12 @@ public static class BanqueSallesEtage2Builder
         go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
     }
 
-    static void Sol(Transform parent, RectInt[] rects, RectInt fosse = default)
+    static void Sol(Transform parent, RectInt[] rects, RectInt fosse = default, RectInt gouffre = default)
     {
         foreach (var r0 in rects)
-            foreach (var r in Moins(r0, fosse))
-                CubeSol(parent, new Vector3(r.center.x, -0.1f, r.center.y), new Vector3(r.width, 0.2f, r.height));
+            foreach (var r1 in Moins(r0, fosse))
+                foreach (var r in Moins(r1, gouffre))
+                    CubeSol(parent, new Vector3(r.center.x, -0.1f, r.center.y), new Vector3(r.width, 0.2f, r.height));
         if (fosse.width <= 0) return;
 
         // La fosse : sol 1 m plus bas (dallé par l'habillage comme les autres), parois de pierre, bord invisible.
