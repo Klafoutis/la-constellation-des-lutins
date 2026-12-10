@@ -3,8 +3,8 @@ using UnityEngine;
 // Coffre (repris d'ExemplePF) : apparaît à la fin d'une salle (Salle.coffreEnFin) avec un petit rebond.
 // N'apparaît pas à chaque fois : Salle.chanceCoffre (50 % par défaut).
 // À l'ouverture, il fait tomber par terre, devant lui, un objet tiré au sort dans la table de bonus
-// (règles de TirageBonus). On le ramasse ensuite comme n'importe quel objet au sol (ObjetAuSol :
-// menu « Prendre / Laisser », potion bue directement).
+// (règles de TirageBonus), et le propose tout de suite au lutin qui l'a ouvert (ObjetAuSol :
+// menu « Prendre / Laisser », potion bue directement). Laissé, l'objet reste au sol et se ramasse plus tard.
 [RequireComponent(typeof(SphereCollider))]
 public class Coffre : MonoBehaviour, IInteractable
 {
@@ -65,5 +65,6 @@ public class Coffre : MonoBehaviour, IInteractable
         if (objetAuSol == null) return;
         var o = Instantiate(objetAuSol, transform.position + transform.forward * 1.2f, Quaternion.identity, transform.parent);
         o.Definir(item);
+        o.Interact(player); // proposition de l'objet dès l'ouverture, sans second appui
     }
 }
