@@ -18,7 +18,9 @@ public static class MobilierEtage2Builder
     static readonly string[] Dossiers = { "Reparations", "Mobilier", "Vivant" };
 
     // Au ras du sol ou traversables : pas de collision.
-    static readonly string[] SansCollision = { "Rapiecage_Sol", "Flaque_Bouillon", "Plancher_Vide", "Piege", "Trou_Souris", "Porte", "Rat" };
+    static readonly string[] SansCollision = { "Rapiecage_Sol", "Flaque_Bouillon", "Plancher_Vide", "Piege", "Trou_Souris", "Porte", "Rat",
+        "Tapis_Tache", "Gouffre_Pont", "Pont_Suspendu", "Tapisserie_Arrivee", "Tapisserie_Conquete", "Tapisserie_Butin",
+        "Tapisserie_Longue_A", "Tapisserie_Longue_B", "Peau_Ours", "Ordures_Sol", "Paillasse" };
     static readonly string[] BouclesRat = { "Attente", "Course", "Fuite", "Combat" };
 
     [MenuItem("Monde/Étage 2/Importer les modèles maison (réparations, mobilier, rat, champignons)")]
@@ -96,7 +98,13 @@ public static class MobilierEtage2Builder
         foreach (var r in inst.GetComponentsInChildren<Renderer>())
             r.shadowCastingMode = plat ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
 
-        if (!SansCollision.Contains(nom))
+        // Tas d'ordures : on le gravit (retour de Roman du 10/12) : collision au maillage de la butte seule.
+        if (nom == "Tas_Ordures")
+        {
+            var butte = inst.GetComponentsInChildren<MeshFilter>().First(m => m.name == "Tas");
+            butte.gameObject.AddComponent<MeshCollider>().sharedMesh = butte.sharedMesh;
+        }
+        else if (!SansCollision.Contains(nom))
         {
             var rds = inst.GetComponentsInChildren<Renderer>();
             var b = rds[0].bounds;

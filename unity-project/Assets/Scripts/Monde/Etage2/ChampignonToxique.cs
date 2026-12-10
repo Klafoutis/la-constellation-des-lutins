@@ -3,17 +3,23 @@ using UnityEngine;
 // Champignonnière (étage 2) : une touffe de champignons frappée libère un nuage toxique. Les lutins qui sont
 // DEDANS perdent des PV (toutes les 0,5 s, chiffres verts) ; dès qu'ils en sortent, plus rien : pas de poison
 // qui dure. Les champignons ne cassent pas ; ils peuvent relâcher un nuage après un temps de recharge.
+// On marche à travers les touffes : leurs collisions ne servent qu'à être frappées (déclencheurs).
 public class ChampignonToxique : MonoBehaviour, IDamageable
 {
     const float Intervalle = 0.5f;
 
     [SerializeField] float rayon = 2.2f;
     [SerializeField] float duree = 4f;
-    [SerializeField] float degatsParSeconde = 6f;
+    [SerializeField] float degatsParSeconde = 3f;
     [SerializeField] float recharge = 6f;
     [SerializeField] Color couleur = new Color(0.45f, 0.85f, 0.55f, 0.55f);
 
     float pret;
+
+    void Awake()
+    {
+        foreach (var c in GetComponentsInChildren<Collider>()) c.isTrigger = true;
+    }
 
     public void TakeHit(float damage, PlayerStats attacker)
     {

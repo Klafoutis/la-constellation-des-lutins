@@ -21,6 +21,8 @@ public class ModeleSalle : MonoBehaviour
     [SerializeField] Vector3 positionCoffre = Vector3.zero;
     [Tooltip("Entrée imposée au milieu du côté bas (-z local) : salle du boss (étoile au fond) et marchand")]
     [SerializeField] bool entreeImposee;
+    [Tooltip("Salle sombre : ni lanternes aux murs ni lumière d'ambiance, seulement les lumières de son décor")]
+    [SerializeField] bool sombre;
 
     public string NomSalle => string.IsNullOrEmpty(nomSalle) ? name : nomSalle;
     public Forme FormeSalle => forme;
@@ -28,6 +30,9 @@ public class ModeleSalle : MonoBehaviour
     public RectInt[] ZonesBloquees => zonesBloquees;
     public Vector3 PositionCoffre => positionCoffre;
     public bool EntreeImposee => entreeImposee;
+    public bool Sombre => sombre;
+
+    public void RendreSombre(bool oui) => sombre = oui;
 
     // Utilisé par le builder de la banque.
     public void Definir(string nom, Forme forme, RectInt[] rectangles, RectInt[] zonesBloquees, Vector3 positionCoffre, bool entreeImposee)

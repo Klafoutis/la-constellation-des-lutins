@@ -17,6 +17,8 @@ import bpy, bmesh
 from mathutils import Vector, Matrix, noise
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+ETAGE2 = "etage2" in args   # étage 2 : joints de terre brune, aucune herbe, dalles salies (retour de Roman, 10/12)
+args = [a for a in args if a != "etage2"]
 SORTIE = (args[0] if args else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace("\\", "/")
 
 J = 0.05        # largeur moyenne d'un joint
@@ -29,10 +31,14 @@ PLAFOND = 0.068 # modules non « weeds » : rien au-dessus (tapis posés à 7 cm
 PIERRE = L.PIERRE_CHAUDE
 MOUSSE = L.MOUSSE
 LICHEN = L.LICHEN
+TERRE_BRUNE = (7, 3)   # brun terre de la palette
+SALETE = (7, 0)        # gris brun des taches
+if ETAGE2: MOUSSE = LICHEN = TERRE_BRUNE
 
 
 def uv_val(case, f, bord=False):
     col, lig = case
+    if ETAGE2 and case == TERRE_BRUNE: f = 0.55 + f * 0.4   # terre sombre, pas orange
     f = min(0.98, max(0.02, f))
     u = (col * 128 + (118 if bord else 60)) / 1024
     v = 1 - (lig * 256 + 10 + f * 236) / 1024
@@ -158,7 +164,7 @@ def dalle(M, pc, rnd):
     for i in range(n):
         j = (i + 1) % n
         M.face([(haut[i].x, haut[i].y, zt[i]), (haut[j].x, haut[j].y, zt[j]), (c.x, c.y, zc)],
-               PIERRE, pc.f + rnd.uniform(-0.035, 0.035))
+               PIERRE, [pc.f + 0.16, pc.f + 0.16, pc.f] if ETAGE2 else pc.f + rnd.uniform(-0.035, 0.035))   # étage 2 : crasse sur les bords
         # chanfrein (bande claire des bords de la palette)
         M.face([(P[i].x, P[i].y, zo[i]), (P[j].x, P[j].y, zo[j]), (haut[j].x, haut[j].y, zt[j]), (haut[i].x, haut[i].y, zt[i])],
                PIERRE, pc.f + 0.05, bord=True)
@@ -207,6 +213,7 @@ def brin(M, rnd, base, h, dirn, z0=TERRE, case=MOUSSE, larg=0.02, penche=0.5):
 
 
 def touffe(M, rnd, p, hmin, hmax, z0=TERRE, n=None, etal=0.018, z_sol=None):
+    if ETAGE2: return   # pas d'herbe à l'étage 2
     """Touffe qui s'ouvre en gerbe : brins du centre plus hauts et droits, ceux du bord plus courts et couchés
     vers l'extérieur. Deux verts mêlés."""
     n = n or rnd.randint(3, 6)
@@ -334,7 +341,7 @@ def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=
     M.face([(-1, -1, TERRE), (1, -1, TERRE), (1, 1, TERRE), (-1, 1, TERRE)], MOUSSE, 0.93)
 
     rects = decouper(rnd, n_vise or rnd.randint(3, 4))
-    teintes = [0.44, 0.56, 0.68]
+    teintes = [0.52, 0.62, 0.72] if ETAGE2 else [0.44, 0.56, 0.68]
     pieces, fentes, creux = [], [], []
     ordre = list(range(len(rects))); rnd.shuffle(ordre)
     a_briser = set(ordre[:fissures])
@@ -443,6 +450,8 @@ def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=
         if abs(q.x) > 0.99 - r or abs(q.y) > 0.99 - r: continue
         caillou(M, rnd, q, r, z_sol(q) - 0.004, rnd.uniform(0.42, 0.68))
 
+    # if ETAGE2: salir(M, rnd, pieces)   # taches rondes : trop « pois », la crasse des bords suffit
+
     ob = L.objet(nom, M.bm)
     ob.data.materials.append(L.materiau())
     L.plat(ob)
@@ -450,6 +459,25 @@ def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=
         zmax = max(v.co.z for v in ob.data.vertices)
         if zmax > PLAFOND: print("ATTENTION", nom, "dépasse", round(zmax, 3))
     return ob
+
+
+def salir(M, rnd, pieces):
+    """Étage 2 : taches de boue et de crasse sur les dalles (polygones plats qui suivent le dessus de la dalle)."""
+    for p in pieces:
+        if rnd.random() < 0.65: continue
+        for _ in range(1):
+            c = centre(p.P) + Vector((rnd.uniform(-0.25, 0.25), rnd.uniform(-0.25, 0.25)))
+            r = rnd.uniform(0.12, 0.34)
+            n = 12
+            ray = [rnd.uniform(0.35, 1.15) for _ in range(n)]
+            ray = [(ray[k - 1] + 2 * ray[k] + ray[(k + 1) % n]) / 4 for k in range(n)]   # contour de flaque, pas d'étoile
+            a0 = rnd.uniform(0, 6.3); ex = rnd.uniform(1.0, 1.8)
+            pts = [c + Vector((math.cos(a0 + 2 * math.pi * k / n) * ex, math.sin(a0 + 2 * math.pi * k / n))) * r * ray[k] for k in range(n)]
+            haut = retrecir(p.P, 0.03)
+            if haut is None or not all(dedans(haut, q) for q in pts): continue
+            case = SALETE
+            f = rnd.uniform(0.5, 0.65)
+            M.face([(q.x, q.y, p.z(q) + 0.008) for q in pts], case, f)
 
 
 VARIANTES = [
@@ -477,7 +505,7 @@ if __name__ == "__main__":
     for ob in obs:
         tri = sum(p.loop_total - 2 for p in ob.data.polygons)
         print("MODULE", ob.name, tri, "triangles")
-        L.exporter(SORTIE + "/fbx/" + ob.name + ".fbx", [ob])
+        L.exporter(SORTIE + "/fbx/" + ("sol2" + ob.name[3:] if ETAGE2 else ob.name) + ".fbx", [ob])
     # rangée des modules (pour le .blend et la planche)
     for i, ob in enumerate(obs):
         ob.location = ((i % 5) * 2.4, -4 - (i // 5) * 2.4, 0)

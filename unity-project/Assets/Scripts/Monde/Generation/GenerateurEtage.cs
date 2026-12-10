@@ -598,8 +598,8 @@ public class GenerateurEtage : MonoBehaviour
             else zone = ConstruireEspaceSimple(e, e.type == ZoneEtage.Type.Couloir ? "Couloir " + (++numeroCouloir) : e.type.ToString());
             zoneDe[e] = zone;
             zones.Add(zone);
-            // Derrière une fausse porte : aucune lumière, le passage doit se perdre dans le noir.
-            if (banque.habillage != null && e.type != ZoneEtage.Type.FaussePorte) banque.habillage.Eclairer(zone.transform, racine, e.rects);
+            // Derrière une fausse porte : aucune lumière, le passage doit se perdre dans le noir ; salle sombre : seulement ses propres lumières.
+            if (banque.habillage != null && e.type != ZoneEtage.Type.FaussePorte && (e.modele == null || !e.modele.Sombre)) banque.habillage.Eclairer(zone.transform, racine, e.rects);
         }
         // Voisinage et liens du brouillard : chaque ouverture (porte, passage, fausse porte) relie deux espaces ;
         // l'aperçu est fait des cases de 3 rangs de chaque côté de l'ouverture.
@@ -716,7 +716,9 @@ public class GenerateurEtage : MonoBehaviour
             ouvertures.Add(e.faussePorte.Value);
             ConstruireFaussePorte(murs, e.faussePorte.Value, e.condamnee, go.GetComponent<Salle>());
         }
+        sansTorches = e.modele.Sombre; // salle sombre (champignonnière) : pas de lanterne aux murs
         ConstruireMurs(murs, e.cases, ouvertures);
+        sansTorches = false;
         casesHostile = null;
         murs.SetParent(go.transform, true);
 
