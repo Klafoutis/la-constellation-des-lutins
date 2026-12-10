@@ -18,8 +18,9 @@ public class LutinInput : MonoBehaviour
 
     void Update()
     {
-        // Partie en pause (menu de loot, marchand) : le lutin n'écoute plus ses commandes.
-        if (Time.timeScale == 0f)
+        // Partie en pause (menu de loot, marchand) ou terminée (saisie du nom au joystick) :
+        // le lutin n'écoute plus ses commandes.
+        if (Time.timeScale == 0f || LutinsManager.PartieFinie)
         {
             Move = Vector2.zero;
             AttackPressed = DodgePressed = false;
