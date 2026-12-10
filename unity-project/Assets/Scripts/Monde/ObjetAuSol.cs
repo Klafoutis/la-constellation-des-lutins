@@ -10,7 +10,7 @@ using UnityEngine;
 // - Objet bonus : si « objet » est vide et qu'une table de bonus est donnée, l'objet est tiré au sort
 //   (en respectant les règles du Google Sheet, voir TirageBonus) quand la salle est terminée.
 // - Si l'objet a un modèle (ItemData.modeleAuSol), il remplace la forme provisoire.
-// - Un objet consommable (potion) est bu directement, sans menu.
+// - Un objet consommable (potion) passe aussi par le menu (« Boire / Laisser ») : on peut la laisser au partenaire.
 [RequireComponent(typeof(SphereCollider))]
 public class ObjetAuSol : MonoBehaviour, IInteractable
 {
@@ -101,8 +101,7 @@ public class ObjetAuSol : MonoBehaviour, IInteractable
 
     public void Interact(PlayerStats player)
     {
-        if (objet.consommable) Ramasser(player); // potion : bue au ramassage
-        else MenuLoot.Ouvrir(this, player);
+        MenuLoot.Ouvrir(this, player); // potion comprise : « Boire » la boit tout de suite
     }
 
     // Appelé par le menu quand le joueur choisit « Prendre ».
