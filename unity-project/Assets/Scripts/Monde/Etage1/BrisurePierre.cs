@@ -50,8 +50,14 @@ public class BrisurePierre : MonoBehaviour
         });
     }
 
+    // Géant (boss) : beaucoup plus de morceaux, et plus gros, que pour une statue.
+    public static void BriserGeant(GameObject racine, int nombre, float tailleMax, float force = 1f)
+    {
+        Briser(racine, force, () => Random.value < 0.3f ? CasePierreSombre : CasePierre, null, null, nombre, tailleMax);
+    }
+
     static void Briser(GameObject racine, float force, System.Func<Vector2Int> tirerCase, Material paletteDefaut = null,
-                       System.Func<(Mesh, Material)> tirerCouleur = null)
+                       System.Func<(Mesh, Material)> tirerCouleur = null, int nombreMax = 34, float tailleMax = 0.32f)
     {
         Material palette = null;
         var boites = new List<Bounds>();
@@ -68,8 +74,8 @@ public class BrisurePierre : MonoBehaviour
         var tout = boites[0];
         foreach (var b in boites) tout.Encapsulate(b);
         float volume = tout.size.x * tout.size.y * tout.size.z;
-        int n = Mathf.Clamp(Mathf.RoundToInt(volume * 22f), 10, 34);
-        float tailleType = Mathf.Clamp(Mathf.Pow(volume / n, 1f / 3f) * 0.75f, 0.06f, 0.32f);
+        int n = Mathf.Clamp(Mathf.RoundToInt(volume * 22f), 10, nombreMax);
+        float tailleType = Mathf.Clamp(Mathf.Pow(volume / n, 1f / 3f) * 0.75f, 0.06f, tailleMax);
         Vector3 centre = tout.center;
         float sol = racine.transform.position.y;
         for (int i = 0; i < n; i++)
