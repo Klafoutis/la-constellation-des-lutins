@@ -94,7 +94,7 @@ public class PlayerStats : MonoBehaviour
     // (En solo la partie est déjà terminée par Dev C, la salle ne sera donc jamais terminée.)
     void OnRoomCleared(int floor, int room)
     {
-        if (IsDead) Revive();
+        if (IsDead && !LutinsManager.PartieFinie) Revive(); // partie perdue : le lutin reste à terre
     }
 
     // Nouvel étage : chaque pièce d'armure rend 1 point d'armure.

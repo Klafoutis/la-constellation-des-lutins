@@ -25,9 +25,17 @@ public class LutinsManager : MonoBehaviour
     // Pour le HUD (Dev C) : un nouveau lutin vient d'apparaître.
     public static event Action<PlayerStats> PlayerJoined;
 
+    // Partie terminée (défaite ou victoire) : écran de fin et saisie du nom au joystick.
+    // Les lutins n'écoutent plus leurs commandes, le joueur 2 ne peut plus rejoindre
+    // et un lutin mort ne revient plus (même si sa salle se vide ensuite).
+    public static bool PartieFinie { get; private set; }
+    static void Finir() => PartieFinie = true;
+    static void Reprendre() => PartieFinie = false;
+
     void Awake()
     {
         Instance = this;
+        PartieFinie = false; // scène rechargée : nouvelle partie
         TirageBonus.NouvellePartie(); // une scène de jeu chargée = une nouvelle partie
         HudJeu.Assurer(gameObject); // vie, poids et objets des lutins, chrono, boss (Dev C)
     }
@@ -38,8 +46,21 @@ public class LutinsManager : MonoBehaviour
     }
 
     // Couleurs des lutins réglables depuis le back-office (relues au début de chaque partie).
-    void OnEnable() => GameSettings.Changed += AppliquerCouleurs;
-    void OnDisable() => GameSettings.Changed -= AppliquerCouleurs;
+    void OnEnable()
+    {
+        GameSettings.Changed += AppliquerCouleurs;
+        GameEvents.RunLost += Finir;
+        GameEvents.RunWon += Finir;
+        GameEvents.RunStarted += Reprendre;
+    }
+
+    void OnDisable()
+    {
+        GameSettings.Changed -= AppliquerCouleurs;
+        GameEvents.RunLost -= Finir;
+        GameEvents.RunWon -= Finir;
+        GameEvents.RunStarted -= Reprendre;
+    }
 
     void AppliquerCouleurs()
     {
@@ -62,7 +83,7 @@ public class LutinsManager : MonoBehaviour
 
     void Update()
     {
-        if (players.Count >= 2 || Time.timeScale == 0f) return;
+        if (players.Count >= 2 || Time.timeScale == 0f || PartieFinie) return;
         if (!Input.GetButtonDown("P2_B1")) return;
 
         // Le joueur 2 arrive à côté du joueur 1 (vivant de préférence).
