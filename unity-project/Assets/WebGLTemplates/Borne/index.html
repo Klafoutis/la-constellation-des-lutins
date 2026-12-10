@@ -39,5 +39,14 @@
         console.error(message);
       });
     </script>
+    <script>
+      // Compteur d'images par seconde (TemplateData/fps.js) : seulement sur l'entrée de test d'Anatidae
+      // (dossier …-test) ou avec ?fps dans l'adresse. L'entrée principale de la borne n'en a pas.
+      if (/-test\//.test(location.pathname) || /[?&]fps/.test(location.search)) {
+        var compteur = document.createElement("script");
+        compteur.src = "TemplateData/fps.js";
+        document.body.appendChild(compteur);
+      }
+    </script>
   </body>
 </html>
