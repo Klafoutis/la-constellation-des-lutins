@@ -15,6 +15,8 @@ public abstract class BossBase : Ennemi
     public static BossBase Actuel { get; private set; }
     public float Vie01 => vieDepart > 0f ? Mathf.Clamp01(vie / vieDepart) : 0f;
     public virtual string NomAffiche => nomAffiche;
+    // Vrai : les lutins le visent toujours, sauf si un autre ennemi est à leur portée (LutinAttack).
+    public virtual bool CiblePrioritaire => false;
 
     protected override void Awake()
     {

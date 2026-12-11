@@ -3,7 +3,21 @@ import bpy, bmesh, math, random
 from mathutils import Vector, Matrix, Euler
 
 import os as _os
-RACINE = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
+
+# Blender 5 : les courbes d'une action sont rangées par « slot » (Action.fcurves n'existe plus). On redonne
+# Action.fcurves (courbes du premier slot) pour que les scripts écrits pour Blender 4 marchent sur les deux versions.
+if not hasattr(bpy.types.Action, "fcurves"):
+    class _AucuneCourbe(list):
+        def find(self, *a, **k): return None
+    def _courbes(act):
+        from bpy_extras import anim_utils
+        for slot in act.slots:
+            cb = anim_utils.action_get_channelbag_for_slot(act, slot)
+            if cb is not None: return cb.fcurves
+        return _AucuneCourbe()
+    bpy.types.Action.fcurves = property(_courbes)
+
+RACINE =_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))).replace("\\", "/")
 KIT = RACINE + "/unity-project/Assets/ThirdParty/KayKit_Dungeon/"
 TEX = _os.environ.get("PALETTE_LUTINS") or RACINE + "/unity-project/Assets/Modeles/palette_lutins.png"  # KayKit + nos teintes
 

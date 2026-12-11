@@ -11,7 +11,8 @@ Le projet Unity est dans `unity-project/` ; MCP for Unity est disponible pour la
   `Packages/packages-lock.json` (MCP Unity local), `unity-project.slnx`.
 - Ne jamais recompiler (scripts .cs) pendant que Unity est en Play : vérifier `EditorApplication.isPlaying`
   avant ; si Play tourne, attendre ou demander d'arrêter Play.
-- Captures d'écran et vérification des 30 seeds (menu « Monde > Vérifier la génération de l'étage (en Play) »)
+- Captures d'écran et vérification des 30 seeds (menu « Monde > Vérifier la génération de l'étage (en Play) », ou
+  « … des étages 1 et 2 » ; progressive : une seed par image, résultat dans la console à la fin)
   uniquement au moment d'un commit, pas à chaque retouche. En cours de travail : compiler et lire la console.
 - Prefabs de salles dans `Assets/Prefabs/Salles/EtageN/` (spéciales dans `Speciales/`), retouchés à la main :
   ne jamais lancer « Reconstruire … (écrase les prefabs) » sans accord.

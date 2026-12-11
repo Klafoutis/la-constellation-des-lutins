@@ -107,11 +107,16 @@ public class LutinAttack : MonoBehaviour
         ICible best = null;
         float bestDist = float.MaxValue, currentDist = float.MaxValue;
         if (!Cibles.Valide(Target)) Target = null;
+        // Boss prioritaire (dragon de l'étage 1) : toujours visé, sauf quand un autre ennemi (élémentaire) est à portée.
+        var boss = BossBase.Actuel;
+        bool prioritaire = boss != null && boss.CiblePrioritaire && !boss.EstMort && boss.EstReveille;
         foreach (var e in Ennemi.Tous)
         {
             if (e == null || e.EstMort || !e.EstReveille) continue; // pas de cible à travers les murs d'une salle voisine
+            if (prioritaire && e == boss) continue;
             Comparer(e, maxDist, ref best, ref bestDist, ref currentDist);
         }
+        if (prioritaire && best == null) { Target = boss; return; }
         foreach (var c in Cibles.Autres)
             if (Cibles.Valide(c)) Comparer(c, maxDist, ref best, ref bestDist, ref currentDist);
         if (Target != null && currentDist < float.MaxValue && best != Target && bestDist > currentDist - 1f) return;
