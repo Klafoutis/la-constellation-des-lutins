@@ -23,6 +23,8 @@ public class ModeleSalle : MonoBehaviour
     [SerializeField] bool entreeImposee;
     [Tooltip("Salle sombre : ni lanternes aux murs ni lumière d'ambiance, seulement les lumières de son décor")]
     [SerializeField] bool sombre;
+    [Tooltip("Quarts de tour permis à la génération (bit k = Euler(0, 90k, 0)) ; 0 = tous. Pour garder un décor mural sur un mur haut.")]
+    [SerializeField] int rotationsPermises;
 
     public string NomSalle => string.IsNullOrEmpty(nomSalle) ? name : nomSalle;
     public Forme FormeSalle => forme;
@@ -33,6 +35,8 @@ public class ModeleSalle : MonoBehaviour
     public bool Sombre => sombre;
 
     public void RendreSombre(bool oui) => sombre = oui;
+    public bool RotationPermise(int k) => rotationsPermises == 0 || (rotationsPermises & (1 << k)) != 0;
+    public void PermettreRotations(int masque) => rotationsPermises = masque;
 
     // Utilisé par le builder de la banque.
     public void Definir(string nom, Forme forme, RectInt[] rectangles, RectInt[] zonesBloquees, Vector3 positionCoffre, bool entreeImposee)
