@@ -77,6 +77,30 @@ public class Salle : MonoBehaviour
         }
     }
 
+    // Point ramené dans la pièce principale, à au moins « marge » mètres des murs (au sol, hauteur gardée).
+    public Vector3 Ramener(Vector3 positionMonde, float marge)
+    {
+        var l = transform.InverseTransformPoint(positionMonde);
+        float dx = Mathf.Max(0f, zoneTaille.x * 0.5f - marge), dz = Mathf.Max(0f, zoneTaille.z * 0.5f - marge);
+        l.x = Mathf.Clamp(l.x, zoneCentre.x - dx, zoneCentre.x + dx);
+        l.z = Mathf.Clamp(l.z, zoneCentre.z - dz, zoneCentre.z + dz);
+        return transform.TransformPoint(l);
+    }
+
+    // Distance qu'on peut parcourir depuis un point dans une direction (au sol) avant d'arriver à « marge » d'un mur.
+    public float Place(Vector3 positionMonde, Vector3 direction, float marge)
+    {
+        var l = transform.InverseTransformPoint(positionMonde);
+        var d = transform.InverseTransformDirection(direction); d.y = 0f;
+        if (d.sqrMagnitude < 1e-6f) return 0f;
+        d.Normalize();
+        float place = float.MaxValue;
+        float dx = Mathf.Max(0f, zoneTaille.x * 0.5f - marge), dz = Mathf.Max(0f, zoneTaille.z * 0.5f - marge);
+        if (Mathf.Abs(d.x) > 1e-4f) place = Mathf.Min(place, ((d.x > 0 ? zoneCentre.x + dx : zoneCentre.x - dx) - l.x) / d.x);
+        if (Mathf.Abs(d.z) > 1e-4f) place = Mathf.Min(place, ((d.z > 0 ? zoneCentre.z + dz : zoneCentre.z - dz) - l.z) / d.z);
+        return Mathf.Max(0f, place);
+    }
+
     public bool Contient(Vector3 positionMonde)
     {
         var local = transform.InverseTransformPoint(positionMonde);
