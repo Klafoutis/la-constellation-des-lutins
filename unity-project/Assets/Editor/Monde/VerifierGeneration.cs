@@ -6,10 +6,93 @@ using UnityEngine;
 // OUTIL DE TEST : en mode Play, régénère l'étage avec plusieurs seeds et vérifie chaque plan :
 // pas de chevauchement entre zones (salles, couloirs), 10 salles + boss, marchand, portes de chaque salle.
 // Menu : Monde > Vérifier la génération de l'étage (en Play). Résultat dans la console.
+// Version douce (PC peu puissants, carte graphique intégrée) : une seed par image, l'étage précédent est vraiment
+// détruit avant le suivant et la mémoire est libérée toutes les 5 seeds (en une seule image, 30 étages restaient en
+// mémoire et la carte graphique saturait : Unity plantait). Le second menu vérifie les étages 1 et 2 à la suite.
 public static class VerifierGeneration
 {
+    const string Etage1 = "Assets/Data/Salles/BanqueSalles_Etage1.asset";
+    const string Etage2 = "Assets/Data/Salles/BanqueSalles_Etage2.asset";
+
     [MenuItem("Monde/Vérifier la génération de l'étage (en Play)")]
-    public static void Menu() => Debug.Log(Verifier(30));
+    public static void Menu() => Lancer(30, null);
+
+    [MenuItem("Monde/Vérifier la génération des étages 1 et 2 (en Play)")]
+    public static void MenuDeux() => Lancer(30, new[] { Etage1, Etage2 });
+
+    // ---------- Vérification progressive ----------
+    static GenerateurEtage gen;
+    static BanqueSalles banqueDeDepart;
+    static string[] banques;
+    static int indexBanque, k, erreurs, seedDeDepart, nombre, attente;
+    static StringBuilder rapport;
+    static readonly System.Reflection.FieldInfo ChampBanque =
+        typeof(GenerateurEtage).GetField("banque", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+    public static bool EnCours => gen != null;
+
+    public static void Lancer(int nombreDeSeeds, string[] cheminsBanques)
+    {
+        if (!Application.isPlaying) { Debug.Log("À lancer en mode Play (scène Demo_Etage1)."); return; }
+        if (EnCours) { Debug.Log("Vérification déjà en cours."); return; }
+        gen = Object.FindFirstObjectByType<GenerateurEtage>();
+        if (gen == null) { Debug.Log("Pas de GenerateurEtage dans la scène."); return; }
+        banqueDeDepart = gen.Banque;
+        seedDeDepart = gen.Seed;
+        banques = cheminsBanques;
+        nombre = nombreDeSeeds;
+        indexBanque = 0; k = 0; erreurs = 0; attente = 0;
+        rapport = new StringBuilder();
+        if (!ChoisirBanque()) { Arreter(); return; }
+        EditorApplication.update += Pas;
+    }
+
+    static bool ChoisirBanque()
+    {
+        if (banques == null) { rapport.AppendLine($"— {gen.Banque.name}"); return true; }
+        var b = AssetDatabase.LoadAssetAtPath<BanqueSalles>(banques[indexBanque]);
+        if (b == null) { Debug.LogWarning("Banque absente : " + banques[indexBanque]); return false; }
+        ChampBanque.SetValue(gen, b);
+        rapport.AppendLine($"— {b.name}");
+        return true;
+    }
+
+    static void Pas()
+    {
+        if (!Application.isPlaying || gen == null) { Arreter(); return; }
+        if (attente-- > 0) return;                       // laisse Unity détruire l'étage précédent
+        int seed = k == 0 ? seedDeDepart : 1000 + k * 7777;
+        var t0 = Time.realtimeSinceStartup;
+        gen.Generer(seed);
+        float ms = (Time.realtimeSinceStartup - t0) * 1000f;
+        var probleme = Probleme(gen);
+        if (probleme != null) { erreurs++; rapport.AppendLine($"seed {seed} : ÉCHEC — {probleme}"); }
+        else if (k < 3) rapport.AppendLine($"seed {seed} : ok ({gen.Zones.Count} zones, {ms:0} ms)");
+        k++;
+        attente = 1;
+        if (k % 5 == 0) { Resources.UnloadUnusedAssets(); System.GC.Collect(); attente = 3; }
+        if (k < nombre) return;
+        k = 0;
+        indexBanque++;
+        if (banques != null && indexBanque < banques.Length && ChoisirBanque()) return;
+        Arreter();
+    }
+
+    static void Arreter()
+    {
+        EditorApplication.update -= Pas;
+        if (gen != null)
+        {
+            int n = banques != null ? banques.Length : 1;
+            ChampBanque.SetValue(gen, banqueDeDepart);
+            if (Application.isPlaying) gen.Generer(seedDeDepart);
+            Resources.UnloadUnusedAssets();
+            Debug.Log($"Vérification de {nombre} seeds x {n} étage(s) : {erreurs} échec(s).\n" + rapport);
+        }
+        gen = null;
+    }
+
+    // Version d'origine (tout dans la même image) : réservée aux PC puissants.
 
     public static string Verifier(int nombreDeSeeds)
     {
