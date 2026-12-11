@@ -95,6 +95,9 @@ public static class MobilierEtage2Builder
         var inst = (GameObject)PrefabUtility.InstantiatePrefab(modele, racine.transform);
         inst.name = nom + " (modele)";
         bool plat = nom == "Rapiecage_Sol" || nom == "Flaque_Bouillon" || nom == "Trou_Souris";
+        // Rapiéçage : plus de plaque noire de « trou » sous les planches (retour de Roman du 11/12).
+        if (nom == "Rapiecage_Sol")
+            foreach (var t in inst.GetComponentsInChildren<Transform>(true)) if (t.name == "Trou") t.gameObject.SetActive(false);
         foreach (var r in inst.GetComponentsInChildren<Renderer>())
             r.shadowCastingMode = plat ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
 
