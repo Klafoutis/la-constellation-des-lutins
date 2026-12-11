@@ -285,6 +285,7 @@ public class GenerateurEtage : MonoBehaviour
         Melanger(rotations);
         foreach (int k in rotations)
         {
+            if (!modele.RotationPermise(k)) continue;
             var forme = FormeTournee(modele, k);
             List<PorteGen> spots;
             if (modele.EntreeImposee)

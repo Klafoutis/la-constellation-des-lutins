@@ -155,6 +155,7 @@ public static class BanqueSallesEtage2Builder
         public float bazar = 1f;      // densité du bazar au sol
         public bool murs = true;      // remplissage le long des murs
         public RectInt fosse;         // fosse creusée 1 m sous le sol (sol percé, parois, bord invisible) ; vide = aucune
+        public int rotations;         // quarts de tour permis (bits, 0 = tous) : garde les décors muraux sur les murs hauts
         public bool sombre;           // seules les lumières du décor : ni torches, ni lanternes, ni lumière d'ambiance
         public bool terre;            // sol de terre battue (pas de dalles)
         public RectInt gouffre;       // gouffre qui perce le sol (pas de sol dedans) ; vide = aucun
@@ -281,6 +282,7 @@ public static class BanqueSallesEtage2Builder
         // gobelins), en deux pans de part et d'autre de la place de la porte. Retours de Roman (10/12) : sans tags,
         // motifs discrets et tissés, devant le mur, sur toute la longueur de la salle.
         new Spec { nom = "Fresques taguées", forme = ModeleSalle.Forme.Fine, rects = new[] { R(6, 20) }, ennemis = N(2, 2, 0, 0), coffre = new Vector3(0f, 0f, -6f),
+            rotations = 0b1001, // le mur E reste un mur haut (rotation 0 ou 270°)
             decor = c =>
             {
                 c.Mur('E', -6.1f, "M:Tapisserie_Longue_A", 0.28f, false); c.Mur('E', 6.1f, "M:Tapisserie_Longue_B", 0.28f, false);
@@ -401,7 +403,7 @@ public static class BanqueSallesEtage2Builder
                 // Retours de Roman (10/12) : on gravit la montagne d'ordures, et la salle est plus sale.
                 c.P("M:Tas_Ordures", 2.2f, -3f, 10f, false);
                 c.Bloquer(0, -5, 5, 4); // le cœur de la butte (ses pentes restent libres)
-                foreach (var o in new[] { (-3.2f, -3.4f, 0f), (4.2f, -1.2f, 120f), (-3f, 3.2f, 60f), (-0.6f, -0.4f, 200f) })
+                foreach (var o in new[] { (-3.8f, -3.8f, 0f), (-3.6f, 3.4f, 90f), (-1.4f, -2.4f, 180f) })
                     c.P("M:Ordures_Sol", o.Item1, o.Item2, o.Item3, false);
                 c.Kit("K:rubble_half", -5f, 5.2f, 90f);
                 c.Kit("K:table_long_broken", -4.6f, -1.6f, 90f);
@@ -411,14 +413,14 @@ public static class BanqueSallesEtage2Builder
         // autour d'une grande table ancienne gravée (M:Table_Conseil) posée sur le tapis taché ; des tapisseries aux
         // murs du fond ; de vieilles statues de la tour le long des murs.
         new Spec { nom = "Salle du conseil", forme = ModeleSalle.Forme.Grande, rects = new[] { R(18, 16) }, ennemis = N(4, 1, 0, 1), coffre = new Vector3(0f, 0f, -5.5f), bazar = 0.4f,
+            rotations = 0b1001, // le mur E reste un mur haut (rotation 0 ou 270°)
             decor = c =>
             {
                 c.P("M:Tapis_Tache", 0f, 0.5f, 90f, false);
                 c.P("M:Table_Conseil", 0f, 0.5f, 0f);
                 c.P("M:Siege_Ferraille", -3.2f, 0.5f, 90f); c.P("M:Siege_Pierre", 3.2f, 0.5f, -90f);
                 c.P("M:Siege_Fioles", -0.9f, 2.4f, 180f); c.P("M:Siege_Piques", 0.9f, -1.4f, 0f);
-                c.Mur('N', -5.2f, "M:Tapisserie_Arrivee", 0.28f, false); c.Mur('N', 5.2f, "M:Tapisserie_Conquete", 0.28f, false);
-                c.Mur('E', 5.6f, "M:Tapisserie_Butin", 0.28f, false); c.Mur('E', -5.6f, "M:Tapisserie_Arrivee", 0.28f, false);
+                c.Mur('E', 5.4f, "M:Tapisserie_Butin", 0.28f, false); c.Mur('E', -5.4f, "M:Tapisserie_Conquete", 0.28f, false);
                 c.P("D:Feu_Tonneau", -5.2f, 4.6f, 0f); c.P("D:Feu_Tonneau", 5.2f, -3.6f, 0f);
                 c.Statue("E1:Statue_Bouclier_Dormante", -7.4f, 3.2f, 90f); c.Statue("E1:Statue_DeuxEpees_Dormante", 7.4f, 3.4f, -90f);
                 c.Statue("E1:Statue_DeuxEpees_Dormante", -7.4f, -4f, 90f); c.Statue("E1:Statue_Bouclier_Dormante", 3.4f, 7f, 180f);
@@ -1057,6 +1059,7 @@ public static class BanqueSallesEtage2Builder
         var modele = racine.AddComponent<ModeleSalle>();
         modele.Definir(s.nom, s.forme, s.rects, c.bloquees.ToArray(), s.coffre, false);
         modele.RendreSombre(s.sombre);
+        modele.PermettreRotations(s.rotations);
         var prefab = PrefabUtility.SaveAsPrefabAsset(racine, chemin);
         Object.DestroyImmediate(racine);
         return prefab;
