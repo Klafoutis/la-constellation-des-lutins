@@ -26,6 +26,32 @@ public class Coffre : MonoBehaviour, IInteractable
         c.isTrigger = true;
         c.radius = 1f;
         tailleBase = transform.localScale;
+        AjouterCorpsSolide();
+    }
+
+    // La sphère ci-dessus ne sert qu'à l'interaction (trigger) : sans autre collider, les lutins
+    // passaient à travers le coffre. On ajoute une boîte solide ajustée au modèle 3D (rendus enfants),
+    // calculée ici avant le rebond d'apparition, qui la fait grandir avec le coffre.
+    void AjouterCorpsSolide()
+    {
+        var rendus = GetComponentsInChildren<Renderer>();
+        if (rendus.Length == 0) return;
+        Bounds b = default;
+        bool premier = true;
+        foreach (var r in rendus)
+        {
+            var e = r.bounds.extents;
+            for (int i = 0; i < 8; i++)
+            {
+                var coin = r.bounds.center + Vector3.Scale(e, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                var local = transform.InverseTransformPoint(coin);
+                if (premier) { b = new Bounds(local, Vector3.zero); premier = false; }
+                else b.Encapsulate(local);
+            }
+        }
+        var boite = gameObject.AddComponent<BoxCollider>();
+        boite.center = b.center;
+        boite.size = b.size;
     }
 
     // Petite apparition quand il sort à la fin d'une salle.
