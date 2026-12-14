@@ -24,7 +24,7 @@ public static class BossEtage1Builder
     const int Cote = 24;   // Roman (11/12) : salle réduite (32 auparavant)
     const float EchelleDragon = 0.75f;
 
-    static readonly string[] Boucles = { "Attente", "Marche", "Course", "Cote" };
+    static readonly string[] Boucles = { "Attente", "Marche", "Course", "Cote", "Dort" };
     const string FbxEtoile = "Assets/Modeles/Etage1/Etoile_Magique.fbx";
     // Combo du magicien : trois clips KayKit enchaînés et accélérés (coups vers 0,30 / 0,64 / 1,22 s, fin vers 1,7 s).
     static readonly (string clip, float sortie)[] ComboDague = { ("Dague1", 0.65f), ("Dague2", 0.6f), ("Dague3", 0.7f) };
@@ -38,6 +38,8 @@ public static class BossEtage1Builder
         var dragon = Importer(Fbx, true);
         var ctrl = Controleur(Controleur_, Fbx, "Marche", new[] { ("Rugissement", "Rugir"), ("Souffle", "Souffle"), ("SouffleCiel", "Ciel"), ("Queue", "Queue"),
             ("Charge", "Charge"), ("Pietinement", "Pietinement"), ("Grogne", "Grogne"), ("Brisure", "Brisure") }, "Brisure");
+        Endormir(ctrl);
+        FeuAdditif();
         bool aMagicien = AssetDatabase.LoadAssetAtPath<GameObject>(FbxMagicien) != null;
         var mage = aMagicien ? Importer(FbxMagicien, false) : null;
         var ctrlMage = aMagicien ? Controleur(ControleurMagicien, FbxMagicien, "Course", new[] { ("Sol", "Sol"), ("Invocation", "Invocation"), ("Dague1", "Dague"), ("Apparition", "Apparition"), ("Mort", "Mort") }, "Mort", ComboDague) : null;
@@ -45,6 +47,35 @@ public static class BossEtage1Builder
         CreerSalle(boss);
         AssetDatabase.SaveAssets();
         Debug.Log("Boss de l'étage 1 branché : " + PrefabBoss + ", salle de test " + SalleTest);
+    }
+
+    // Salle du trésor : le dragon commence endormi (Dort, en boucle) ; le déclencheur Reveil le relève et le fait
+    // rugir (clip Reveil), puis il passe à l'attente.
+    static void Endormir(AnimatorController ac)
+    {
+        var clips = AssetDatabase.LoadAllAssetsAtPath(Fbx).OfType<AnimationClip>().ToDictionary(c => c.name);
+        if (!clips.ContainsKey("Dort") || !clips.ContainsKey("Reveil")) { Debug.LogWarning("Clips Dort / Reveil absents"); return; }
+        ac.AddParameter("Reveil", AnimatorControllerParameterType.Trigger);
+        var sm = ac.layers[0].stateMachine;
+        var attente = sm.defaultState;
+        var dort = sm.AddState("Dort", new Vector3(40, -120)); dort.motion = clips["Dort"];
+        var reveil = sm.AddState("Reveil", new Vector3(300, -120)); reveil.motion = clips["Reveil"];
+        sm.defaultState = dort;
+        var t = dort.AddTransition(reveil); t.AddCondition(AnimatorConditionMode.If, 0, "Reveil"); t.hasExitTime = false; t.duration = 0.2f;
+        t = reveil.AddTransition(attente); t.hasExitTime = true; t.exitTime = 0.95f; t.duration = 0.2f;
+        EditorUtility.SetDirty(ac);
+    }
+
+    // Matériau additif du souffle (cœur et braises, EffetsBoss.Souffle) : texture de la volute, dans Resources.
+    static void FeuAdditif()
+    {
+        const string chemin = "Assets/Resources/Effets/FeuAdditif.mat";
+        var volute = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/Effets/Volute.mat");
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(chemin);
+        if (mat == null) { mat = new Material(Shader.Find("Legacy Shaders/Particles/Additive")); AssetDatabase.CreateAsset(mat, chemin); }
+        if (volute != null) mat.mainTexture = volute.mainTexture;
+        mat.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+        EditorUtility.SetDirty(mat);
     }
 
     // ---------- Import ----------
@@ -322,7 +353,8 @@ public static class BossEtage1Builder
             Champ(so, "masseQueue", os_.FirstOrDefault(t => t.name == "Queue5"));
             Champ(so, "milieuQueue", os_.FirstOrDefault(t => t.name == "Queue3"));
             Champ(so, "elementaire", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Monde/Etage1/Elementaire_Feu.prefab")?.GetComponent<Ennemi>());
-            Champ(so, "materiauFeu", AssetDatabase.LoadAssetAtPath<Material>("Assets/Modeles/Materiaux/Feu.mat"));
+            // Boules de feu qui tombent : orange uni émissif (Feu.mat, en palette, sortait vert sur une sphère).
+            Champ(so, "materiauFeu", FissureFeu());
             Champ(so, "magicien", magicien.gameObject);
             var rendusMage = magicien.GetComponentsInChildren<Renderer>(true);
             Champ(so, "corpsMagicien", rendusMage.FirstOrDefault(r => r.name == "Mage_Body") ?? rendusMage.FirstOrDefault());
@@ -331,7 +363,7 @@ public static class BossEtage1Builder
             if (mage != null) { so.FindProperty("hauteurMagicien").floatValue = 1.55f; so.FindProperty("rayonMagicien").floatValue = 0.33f; }
             Champ(so, "etoile", etoile);
             Champ(so, "mainMagicien", mainMage);
-            so.FindProperty("dureeMort").floatValue = 3f;   // dernières paroles (partie en pause) puis fumée
+            so.FindProperty("dureeMort").floatValue = 6f;   // dernières paroles (partie en pause), fumée, étoile aux lutins, victoire
             var mort = so.FindProperty("repliquesMort");
             if (mort.arraySize == 0)
             {
@@ -578,10 +610,8 @@ public static class BossEtage1Builder
             b.transform.localPosition = new Vector3(0f, 0f, -1f);
             b.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
 
-            var modele = racine.GetComponent<ModeleSalle>();
-            int h = Cote / 2;
-            modele.Definir("Salle du boss", ModeleSalle.Forme.Speciale, new[] { new RectInt(-h, -h, Cote, Cote) },
-                new[] { new RectInt(1, 3 + (int)dz, 5, 3) }, Vector3.zero, true);
+            // Salle du trésor (Roman, 14/12) : alcôve, grande porte, escalier, trésor, lit d'or, chandeliers, ossements.
+            SalleTresorBuilder.Habiller(racine, Cote);
             var prefab = PrefabUtility.SaveAsPrefabAsset(racine, SalleTest);
 
             var banque = AssetDatabase.LoadAssetAtPath<BanqueSalles>(Banque);

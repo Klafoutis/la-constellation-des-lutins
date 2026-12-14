@@ -18,6 +18,7 @@ public class Etoile : MonoBehaviour, IInteractable
     bool prise;
 
     public bool EstPrise => prise;
+    public int NumeroEtage => etage != null ? etage.Numero : 1;
     public event Action<Etoile> Prise;
 
     void Awake()
