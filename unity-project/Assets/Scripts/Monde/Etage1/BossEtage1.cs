@@ -24,7 +24,7 @@ using UnityEngine;
 //  Mort : il s'effondre, dernières paroles (dialogue), puis il part en fumée ; l'étoile rejoint le mur de la salle.
 public class BossEtage1 : BossBase
 {
-    enum Etat { Intro, Attente, Souffle, Ciel, Queue, Charge, Course, Pietinement, Brisure, Apparition, Dialogue, Colonne, Invocation, Ruee, Dague, Repos }
+    enum Etat { Sommeil, Intro, Attente, Souffle, Ciel, Queue, Charge, Course, Pietinement, Brisure, Apparition, Dialogue, Colonne, Invocation, Ruee, Dague, Repos }
 
     [Header("Dragon (phase 1)")]
     [SerializeField] GameObject dragon;
@@ -105,7 +105,7 @@ public class BossEtage1 : BossBase
     public override string NomAffiche => phase2 ? nomMagicien : nomDragon;
     // Roman : le dragon est toujours ciblé, sauf quand des élémentaires sont à portée.
     public override bool CiblePrioritaire => !phase2Visuel;
-    protected override bool Invulnerable => etat == Etat.Brisure || etat == Etat.Apparition || etat == Etat.Dialogue;
+    protected override bool Invulnerable => etat == Etat.Sommeil || etat == Etat.Brisure || etat == Etat.Apparition || etat == Etat.Dialogue;
     protected override float PlancherVie => phase2 ? float.MinValue : vieDepart * 0.5f;
     // Le pendentif à l'œil ralentit aussi le boss ; le gel ralentit ses déplacements.
     float Ralenti => (1f + EffetsBonus.RalentissementAttaquesEnnemis) / Mathf.Max(0.1f, MultiplicateurVitesse);
@@ -173,7 +173,21 @@ public class BossEtage1 : BossBase
         PlacerZones();
     }
 
-    void LateUpdate() { if (zones.Count > 0) PlacerZones(); }
+    void LateUpdate()
+    {
+        if (zones.Count > 0) PlacerZones();
+        // jet du rugissement : la gueule crache vers le haut, quelle que soit la pose de la tête
+        if (souffle != null) souffle.transform.localRotation = Quaternion.identity;
+        if (jetAuCiel && souffle != null) souffle.transform.rotation = Quaternion.LookRotation(Vector3.up + transform.forward * 0.3f, -transform.forward);
+    }
+
+    bool jetAuCiel;
+    void JetAuCiel(bool oui)
+    {
+        if (oui == jetAuCiel || souffle == null) return;
+        jetAuCiel = oui;
+        if (oui) souffle.Play(); else souffle.Stop();
+    }
 
     void PlacerZones()
     {
@@ -204,9 +218,36 @@ public class BossEtage1 : BossBase
         bool premier = !EstReveille;
         base.Reveiller();
         if (!premier || !EstReveille) return;
-        etat = Etat.Intro; t = 0f;
+        t = 0f;
+        // Salle du trésor : il dort encore, la salle est dans le noir, jusqu'à ce qu'un lutin ait fait quelques pas.
+        tresor = Salle != null ? Salle.GetComponentInChildren<SalleTresor>() : null;
+        if (tresor != null && !tresor.Allumee) { etat = Etat.Sommeil; return; }
+        etat = Etat.Intro;
         Declencher("Rugir");
         LutinCamera.Shake(0.5f);
+    }
+
+    SalleTresor tresor;
+    [Tooltip("Salle du trésor : distance parcourue dans la salle (depuis le mur d'entrée) qui réveille le dragon")]
+    [SerializeField] float pasAvantReveil = 2.6f;
+
+    bool LutinAvance()
+    {
+        var m = LutinsManager.Instance;
+        if (m == null || Salle == null) return true;
+        var rects = Salle.GetComponent<ModeleSalle>();
+        float bord = rects != null && rects.Rectangles.Length > 0 ? rects.Rectangles[0].yMin : -12f;
+        foreach (var p in m.Players)
+            if (p != null && !p.IsDead && Salle.transform.InverseTransformPoint(p.transform.position).z > bord + pasAvantReveil) return true;
+        return false;
+    }
+
+    void SeReveiller()
+    {
+        tresor.Allumer(transform.position);
+        etat = Etat.Intro; t = -0.6f;          // clip Réveil (2,2 s) + petite marge avant la première attaque
+        Declencher("Reveil");
+        LutinCamera.Shake(0.3f);
     }
 
     Animator Anim => phase2 ? animMagicien : animDragon;
@@ -229,8 +270,14 @@ public class BossEtage1 : BossBase
         Vector3 v = Vector3.zero;
         switch (etat)
         {
+            case Etat.Sommeil:
+                if (LutinAvance()) SeReveiller();
+                return Vector3.zero;
+
             case Etat.Intro:
-                if (t >= 2.2f) Repos(0.2f);
+                // Roman (14/12) : en rugissant au début du combat, il crache un jet de feu vers le ciel (sans dégâts).
+                JetAuCiel(souffle != null && t >= 0.75f && t < 1.8f);
+                if (t >= 2.2f) { JetAuCiel(false); Repos(0.2f); }
                 break;
 
             case Etat.Attente:
@@ -775,7 +822,7 @@ public class BossEtage1 : BossBase
         StartCoroutine(DernieresParoles());
     }
 
-    // Il s'effondre, prononce ses dernières paroles (partie en pause), puis part en fumée ; l'étoile rejoint le mur.
+    // Il s'effondre, prononce ses dernières paroles (partie en pause), puis part en fumée ; l'étoile vole aux lutins.
     IEnumerator DernieresParoles()
     {
         yield return new WaitForSeconds(1.2f);
@@ -786,12 +833,40 @@ public class BossEtage1 : BossBase
         var mat = Resources.Load<Material>("Effets/Volute");
         FumeeMort.Creer(transform.position + Vector3.up * 1f, mat, 1.4f);
         if (magicien != null) magicien.SetActive(false);
+        // Roman (14/12) : l'étoile vole jusque dans les mains du lutin le plus proche, puis l'écran de victoire.
+        var mur = Salle != null ? Salle.GetComponentInChildren<Etoile>() : null;
+        var lutin = LutinLePlusProche(etoile != null ? etoile.transform.position : transform.position);
+        if (etoile != null && lutin != null)
+        {
+            etoile.VolerVers(lutin.transform, 1.3f, 0.45f);
+            etoile.hauteur = 1.0f;
+            yield return new WaitForSeconds(1.9f);
+        }
+        if (mur != null && lutin != null && !mur.EstPrise) mur.Interact(lutin);   // étoile comptée, escalier (et grande porte) ouverts
+        bool ferme = false;
+        VictoireEtoile.Montrer(mur != null ? mur.NumeroEtage : 1, () => ferme = true);
+        while (!ferme) yield return null;
         if (etoile != null)
         {
-            var mur = Salle != null ? Salle.GetComponentInChildren<Etoile>() : null;
-            if (mur != null) { etoile.VolerVers(mur.transform, 1.2f, 0.4f); etoile.hauteur = 0f; Destroy(etoile.gameObject, 1.25f); }
-            else Destroy(etoile.gameObject);
+            var mat2 = Resources.Load<Material>("Effets/Volute");
+            FumeeMort.Creer(etoile.transform.position, mat2, 0.5f);
+            Destroy(etoile.gameObject);
         }
+    }
+
+    static PlayerStats LutinLePlusProche(Vector3 depuis)
+    {
+        var m = LutinsManager.Instance;
+        if (m == null) return null;
+        PlayerStats meilleur = null;
+        float d = float.MaxValue;
+        foreach (var p in m.Players)
+        {
+            if (p == null || p.IsDead) continue;
+            float dp = (p.transform.position - depuis).sqrMagnitude;
+            if (dp < d) { d = dp; meilleur = p; }
+        }
+        return meilleur;
     }
 
     protected override void OnDisable()

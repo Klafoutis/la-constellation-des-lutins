@@ -140,4 +140,5 @@ def principal():
     if FBX: L.exporter(FBX)
 
 
-principal()
+if __name__ == "__main__":
+    principal()

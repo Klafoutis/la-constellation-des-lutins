@@ -265,6 +265,14 @@ def construire(abime, nom):
         P(os_[3:5], dalle([milieux[0], bouts[0], pi(bouts[0], bouts[1], 0.5) + V((0, 0.2, -0.5)), bouts[1], milieux[1]]))
         P(os_[4:6], dalle([milieux[1], bouts[1], pi(bouts[1], bouts[2], 0.5) + V((0, 0.0, -0.45)), bouts[2], milieux[2]]))
         P(os_[5:6], dalle([milieux[2], bouts[2], V((s * 2.6, 2.7, 2.9)), V((s * 2.1, 1.6, 3.6)), V((s * 2.45, 0.3, 3.4))]))
+        # Roman (14/12) : trous dans les ailes. Éventail du poignet (entre la base des doigts) et coin de l'avant-bras,
+        # que les panneaux ci-dessus laissaient vides ; ils les recouvrent un peu pour ne pas s'ouvrir en bougeant.
+        P(os_[1:3], dalle([pi(co, po, 0.1), po, pi(po, milieux[0], 0.45)]))
+        P(os_[2:5], dalle([po, pi(po, milieux[0], 0.35), milieux[0] + (milieux[0] - po).normalized() * 0.15,
+                           milieux[1] + (milieux[1] - po).normalized() * 0.15]))
+        P(os_[2:3] + os_[4:6], dalle([po, milieux[1] + (milieux[1] - po).normalized() * 0.1,
+                                      milieux[2] + (milieux[2] - po).normalized() * 0.1]))
+        P(os_[2:3] + os_[5:6], dalle([po, milieux[2], V((s * 2.45, 0.3, 3.4))]))
         # détails : ergot au coude, épines au poignet, bracelet sculpté (statue)
         P(os_[1:2], griffe(co + V((0, 0.1, 0.2)), (s * 0.3, 0.7, 0.8), 0.75, 0.16))
         P(os_[1:2], griffe(co + V((s * 0.1, 0.35, 0.05)), (s * 0.5, 1, 0.2), 0.45, 0.1))
@@ -629,6 +637,69 @@ c.pose(32, F({"Racine": (0, -7, 0), "Torse": (8, 0, 0), "Tete": (15, 0, -12), "M
 c.pose(48, F({"Racine": (5, 0, 0), "Cou1": (18, 0, 0), "Tete": (22, 0, 0), "Machoire": (22, 0, 0)},
              deux("Cuisse", (-8, 0, 0)), deux("Jambe", (12, 0, 0))), {"Racine": (0, 0, -0.25)})
 
+# Salle du trésor (Roman, 14/12) : il dort couché au centre, sur le lit d'or, et se réveille quand les lutins entrent.
+# Couché : pattes repliées sous lui, cou enroulé sur le côté, tête posée au sol, queue ramenée autour, ailes plaquées ;
+# respiration lente (le jeu ajoute la fumée des naseaux). La racine est calée pour que le ventre touche le sol.
+couche = F({"Racine": (3, 0, 0), "Torse": (2, 0, 0)},
+           deux("Cuisse", (-45, 0, 0)), deux("Jambe", (80, 0, 0)), deux("Pied", (-35, 0, 0)),
+           {"Cou1": (38, 0, 20), "Cou2": (30, 0, 18), "Cou3": (18, 0, 14), "Tete": (-26, 0, 12), "Machoire": (0, 0, 0)},
+           queue(-1, 16, (1, 1.1, 1.2, 1.3, 1.4)), ailes((12, 22, 0), (34, 0, 0), (6, 0, 0)))
+c = R.Clip(arm, "Dort", 96)
+c.pose(0, couche)
+c.pose(48, F(couche, {"Torse": (-2, 0, 0), "Cou1": (36, 0, 20), "Tete": (-28, 0, 12)}, ailes((9, 18, 0), (30, 0, 0), (6, 0, 0))))
+c.pose(96, couche)
+# Réveil (2,2 s) : ouvre l'œil, lève la tête, se redresse sur ses pattes et rugit ailes ouvertes.
+c = R.Clip(arm, "Reveil", 66)
+c.pose(0, couche)
+c.pose(14, F(couche, {"Cou1": (10, 0, 12), "Cou2": (6, 0, 10), "Cou3": (0, 0, 6), "Tete": (-12, 0, 6), "Machoire": (6, 0, 0)}))
+c.pose(30, F(ramasse, {"Cou1": (-6, 0, 0), "Tete": (-10, 0, 0)}, ailes((-10, -18, 0), (-20, 0, 0)), queue(-3, 6)))
+c.pose(40, F(cabre, {"Tete": (14, 0, 0), "Cou3": (10, 0, 0), "Machoire": (40, 0, 0)}), {"Racine": (0, 0.3, 0.3)})
+c.pose(54, F(cabre, {"Tete": (10, 0, 0), "Machoire": (34, 0, 0)}), {"Racine": (0, 0.3, 0.3)})
+c.pose(66, F(ramasse, queue(-3, 10), {"Tete": (-2, 0, 0)}), {"Racine": (0, 0, -0.18)})
+
+
+def ventre_au_sol(arm, corps, clips, images, sol=-0.12):
+    """Cale la racine pour que le bas du ventre (os Torse, Bassin) soit à `sol` aux images données (couché)."""
+    idx = [v.index for v in corps.data.vertices
+           if any(corps.vertex_groups[gr.group].name in ("Torse", "Bassin") and gr.weight > 0.5 for gr in v.groups)]
+    Rq = arm.pose.bones["Racine"].bone.matrix_local.to_quaternion()
+    for nom in clips:
+        act = bpy.data.actions.get(nom)
+        if act is None: continue
+        arm.animation_data.action = act
+        fcs = [act.fcurves.find('pose.bones["Racine"].location', index=i) for i in range(3)]
+        for f in images.get(nom, ()):
+            bpy.context.scene.frame_set(f)
+            ev = corps.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            me = ev.to_mesh()
+            mz = min((corps.matrix_world @ me.vertices[i].co).z for i in idx)
+            ev.to_mesh_clear()
+            d = Rq.inverted() @ (R.GQ @ Vector((0, 0, sol - mz)))
+            for i, fc in enumerate(fcs):
+                for k in fc.keyframe_points:
+                    if abs(k.co.x - f) < 0.01: k.co.y += d[i]
+                fc.update()
+
+
+def caler_reveil():
+    """Dort : ventre au sol à chaque image. Réveil : couché jusqu'à l'image 14, pieds au sol à partir de 30, entre
+    les deux la racine passe d'un calage à l'autre."""
+    act = bpy.data.actions["Dort"]
+    ventre_au_sol(arm, neuf, ("Dort",), {"Dort": range(int(act.frame_range[0]), int(act.frame_range[1]) + 1)})
+    act = bpy.data.actions["Reveil"]
+    fin = int(act.frame_range[1])
+    ventre_au_sol(arm, neuf, ("Reveil",), {"Reveil": range(0, 15)})
+    pieds_au_sol(arm, neuf, ("Reveil",))              # tout le clip, puis on remet le début couché
+    ventre_au_sol(arm, neuf, ("Reveil",), {"Reveil": range(0, 15)})
+    fcs = [act.fcurves.find('pose.bones["Racine"].location', index=i) for i in range(3)]
+    for fc in fcs:
+        k = {round(p.co.x): p for p in fc.keyframe_points}
+        a, b = k[14].co.y, k[30].co.y
+        for f in range(15, 30):
+            if f in k: k[f].co.y = a + (b - a) * (f - 14) / 16
+        fc.update()
+
+
 def relever(arm, corps, clips, os_nom, groupes, signe, sol=0.03, maxi=45.0):
     """Image par image, ajoute à `os_nom` la plus petite rotation (axe X du modèle, sens `signe`) qui garde au-dessus
     du sol les sommets des os `groupes` (queue qui traîne au sol au lieu de s'y enfoncer, poignets des ailes)."""
@@ -670,11 +741,12 @@ def relever(arm, corps, clips, os_nom, groupes, signe, sol=0.03, maxi=45.0):
 
 from mathutils import Quaternion, Euler
 TOUS = ("Attente", "Marche", "Cote", "Course", "Charge", "Pietinement", "Grogne", "Rugissement", "Souffle", "SouffleCiel", "Queue", "Brisure")
-R.assouplir(arm, boucles=("Attente", "Marche", "Cote", "Course"))
+R.assouplir(arm, boucles=("Attente", "Marche", "Cote", "Course", "Dort"))
 pieds_au_sol(arm, neuf, TOUS)
-relever(arm, neuf, TOUS, "Queue1", ("Queue2", "Queue3", "Queue4", "Queue5"), 1)
+caler_reveil()
+relever(arm, neuf, TOUS + ("Dort", "Reveil"), "Queue1", ("Queue2", "Queue3", "Queue4", "Queue5"), 1)
 for c_ in "GD":
-    relever(arm, neuf, TOUS, "AvantBras" + c_, ("Main" + c_, "Doigt1" + c_), -1)
+    relever(arm, neuf, TOUS + ("Dort", "Reveil"), "AvantBras" + c_, ("Main" + c_, "Doigt1" + c_), -1)
 print("TRIANGLES", L.triangles())
 if FBX:
     R.exporter(FBX, [arm] + maillages)
