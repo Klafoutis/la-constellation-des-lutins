@@ -81,57 +81,100 @@ public static class EffetsBoss
         r.material.color = Annonce;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
+        go.AddComponent<AnnonceSurOr>();   // posée sur le lit d'or de la salle du trésor
     }
 
-    // Souffle de feu : jet continu de bouffées qui gonflent en filant devant la gueule (avant de la tête = +z).
+    // Souffle de feu (Roman, 14/12 : « à améliorer ») : trois couches qui partent ensemble de la gueule.
+    //  - corps : grosses volutes qui gonflent, du jaune vif au rouge puis à la fumée sombre, avec turbulence ;
+    //  - cœur : jet additif blanc-jaune, étiré dans le sens du vol (langue de feu) ;
+    //  - braises : étincelles additives rapides qui s'éparpillent et retombent.
+    // Le système renvoyé est le corps : Play / Stop entraînent les deux autres (enfants). Lueur qui vacille.
     public static ParticleSystem Souffle(Transform tete, Material feu)
     {
         var volute = Resources.Load<Material>("Effets/Volute");
+        var additif = Resources.Load<Material>("Effets/FeuAdditif");
         var go = new GameObject("Souffle de feu");
         go.transform.SetParent(tete, false);
         go.transform.localPosition = new Vector3(0f, -0.3f, 1.6f);
+
+        // --- corps ---
+        var ps = Couche(go, volute != null ? volute : feu, 220f, 400, new Vector2(0.6f, 0.85f), new Vector2(13f, 17f), new Vector2(0.8f, 1.3f), 15f, 0.35f);
+        var main = ps.main;
+        main.gravityModifier = -0.25f;
+        var sz = ps.sizeOverLifetime; sz.enabled = true;
+        sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(0.4f, 2.2f), new Keyframe(1f, 4f)));
+        Couleurs(ps, new[] { (new Color(1f, 0.95f, 0.7f), 0f), (new Color(1f, 0.62f, 0.12f), 0.25f), (new Color(0.9f, 0.25f, 0.05f), 0.55f),
+                             (new Color(0.25f, 0.12f, 0.1f), 0.8f), (new Color(0.1f, 0.09f, 0.09f), 1f) },
+                 new[] { (1f, 0f), (0.95f, 0.5f), (0.5f, 0.8f), (0f, 1f) });
+        var bruit = ps.noise; bruit.enabled = true; bruit.strength = 1.6f; bruit.frequency = 0.9f; bruit.scrollSpeed = 1.5f; bruit.quality = ParticleSystemNoiseQuality.Low;
+        var vel = ps.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.Local;
+        vel.speedModifier = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.35f));   // la flamme ralentit en s'étalant
+
+        // --- cœur ---
+        var coeur = Couche(Enfant(go, "Coeur"), additif != null ? additif : feu, 120f, 160, new Vector2(0.28f, 0.38f), new Vector2(17f, 21f), new Vector2(0.5f, 0.8f), 6f, 0.15f);
+        var r = coeur.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.06f; r.lengthScale = 1.2f;
+        var sz2 = coeur.sizeOverLifetime; sz2.enabled = true; sz2.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.8f, 1f, 2.2f));
+        Couleurs(coeur, new[] { (new Color(1f, 1f, 0.85f), 0f), (new Color(1f, 0.75f, 0.3f), 0.5f), (new Color(1f, 0.35f, 0.05f), 1f) },
+                 new[] { (1f, 0f), (0.8f, 0.6f), (0f, 1f) });
+
+        // --- braises ---
+        var braises = Couche(Enfant(go, "Braises"), additif != null ? additif : feu, 70f, 140, new Vector2(0.5f, 1.0f), new Vector2(10f, 20f), new Vector2(0.06f, 0.14f), 24f, 0.3f);
+        var mb = braises.main; mb.gravityModifier = 0.6f;
+        var rb = braises.GetComponent<ParticleSystemRenderer>();
+        rb.renderMode = ParticleSystemRenderMode.Stretch; rb.velocityScale = 0.04f; rb.lengthScale = 1f;
+        Couleurs(braises, new[] { (new Color(1f, 0.9f, 0.5f), 0f), (new Color(1f, 0.4f, 0.05f), 1f) }, new[] { (1f, 0f), (1f, 0.7f), (0f, 1f) });
+        var bb = braises.noise; bb.enabled = true; bb.strength = 2.5f; bb.frequency = 1.5f; bb.quality = ParticleSystemNoiseQuality.Low;
+
+        var l = new GameObject("Lueur").AddComponent<Light>();
+        l.transform.SetParent(go.transform, false);
+        l.transform.localPosition = new Vector3(0f, 0f, 3.5f);
+        l.type = LightType.Point; l.color = new Color(1f, 0.55f, 0.2f); l.range = 12f; l.intensity = 0f;
+        go.AddComponent<LueurSouffle>().Init(ps, l);
+        return ps;
+    }
+
+    static GameObject Enfant(GameObject parent, string nom)
+    {
+        var go = new GameObject(nom);
+        go.transform.SetParent(parent.transform, false);
+        return go;
+    }
+
+    static ParticleSystem Couche(GameObject go, Material mat, float debit, int maxi, Vector2 vie, Vector2 vitesse, Vector2 taille, float angle, float rayon)
+    {
         var ps = go.AddComponent<ParticleSystem>();
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         var main = ps.main;
         main.loop = true;
         main.duration = 1f;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.75f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(14f, 18f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.7f, 1.2f);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(vie.x, vie.y);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(vitesse.x, vitesse.y);
+        main.startSize = new ParticleSystem.MinMaxCurve(taille.x, taille.y);
         main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-        main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.35f), new Color(1f, 0.55f, 0.15f));
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = 220;
+        main.maxParticles = maxi;
         main.playOnAwake = false;
-        main.gravityModifier = -0.15f;
-        var em = ps.emission;
-        em.rateOverTime = 140f;
-        var sh = ps.shape;
-        sh.shapeType = ParticleSystemShapeType.Cone;
-        sh.angle = 16f;
-        sh.radius = 0.3f;
-        var sz = ps.sizeOverLifetime;
-        sz.enabled = true;
-        sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.8f, 1f, 3.2f));
-        var col = ps.colorOverLifetime;
-        col.enabled = true;
-        var g = new Gradient();
-        g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.95f, 0.6f), 0f), new GradientColorKey(new Color(1f, 0.5f, 0.1f), 0.35f),
-                          new GradientColorKey(new Color(0.55f, 0.15f, 0.05f), 0.75f), new GradientColorKey(new Color(0.15f, 0.12f, 0.12f), 1f) },
-                  new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.85f, 0.6f), new GradientAlphaKey(0f, 1f) });
-        col.color = g;
-        var rot = ps.rotationOverLifetime;
-        rot.enabled = true;
-        rot.z = new ParticleSystem.MinMaxCurve(-3f, 3f);
+        var em = ps.emission; em.rateOverTime = debit;
+        var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = angle; sh.radius = rayon;
+        var rot = ps.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-3f, 3f);
         var r = go.GetComponent<ParticleSystemRenderer>();
-        r.sharedMaterial = volute != null ? volute : feu;
+        r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        var l = new GameObject("Lueur").AddComponent<Light>();
-        l.transform.SetParent(go.transform, false);
-        l.transform.localPosition = new Vector3(0f, 0f, 3f);
-        l.type = LightType.Point; l.color = new Color(1f, 0.55f, 0.2f); l.range = 10f; l.intensity = 0f;
-        go.AddComponent<LueurSouffle>().Init(ps, l);
+        r.receiveShadows = false;
         return ps;
+    }
+
+    static void Couleurs(ParticleSystem ps, (Color c, float t)[] couleurs, (float a, float t)[] alphas)
+    {
+        var col = ps.colorOverLifetime; col.enabled = true;
+        var g = new Gradient();
+        var ck = new GradientColorKey[couleurs.Length];
+        for (int i = 0; i < ck.Length; i++) ck[i] = new GradientColorKey(couleurs[i].c, couleurs[i].t);
+        var ak = new GradientAlphaKey[alphas.Length];
+        for (int i = 0; i < ak.Length; i++) ak[i] = new GradientAlphaKey(alphas[i].a, alphas[i].t);
+        g.SetKeys(ck, ak);
+        col.color = g;
     }
 }
 
@@ -144,7 +187,8 @@ public class LueurSouffle : MonoBehaviour
     void Update()
     {
         if (l == null || ps == null) return;
-        l.intensity = Mathf.MoveTowards(l.intensity, ps.isEmitting ? 3f : 0f, Time.deltaTime * 12f);
+        float cible = ps.isEmitting ? 4f * (0.8f + 0.35f * Mathf.PerlinNoise(Time.time * 12f, 0.3f)) : 0f;   // vacille
+        l.intensity = Mathf.MoveTowards(l.intensity, cible, Time.deltaTime * 20f);
     }
 }
 

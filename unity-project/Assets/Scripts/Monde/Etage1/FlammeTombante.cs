@@ -38,6 +38,7 @@ public class FlammeTombante : MonoBehaviour
         f.renduDisque.material = new Material(Shader.Find("Sprites/Default")) { renderQueue = 3001, color = new Color(0.9f, 0.3f, 0.08f, 0.3f) };
         f.renduDisque.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         f.disque = d.transform;
+        d.AddComponent<AnnonceSurOr>();
     }
 
     void Update()
