@@ -22,8 +22,21 @@ public class VictoireEtoile : MonoBehaviour
     RectTransform panneau;
     TextMeshProUGUI aide;
 
+    // Fin d'un combat de boss (Roman, 16/12) : les lutins retrouvent toute leur vie, ceux à terre se relèvent.
+    public static void SoignerLutins()
+    {
+        var m = LutinsManager.Instance;
+        if (m == null) return;
+        foreach (var p in m.Players)
+        {
+            if (p == null) continue;
+            if (p.IsDead) p.Revive(); else p.RestoreFullHealth();
+        }
+    }
+
     public static void Montrer(int etage, Action quandFini)
     {
+        SoignerLutins();
         var v = new GameObject("VictoireEtoile").AddComponent<VictoireEtoile>();
         v.fin = quandFini;
         v.Construire(etage);

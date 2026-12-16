@@ -32,7 +32,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 5603191855955730232}
+  - {fileID: 3614568080513801300}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!143 &4966998616779570759
@@ -79,7 +79,7 @@ MonoBehaviour:
   portee: 3.2
   dureePreparation: 0.75
   dureeRecuperation: 1.4
-  rendu: {fileID: 1510657457139145398}
+  rendu: {fileID: 7718572996947155418}
   dureeMort: 2.1
   styleMort: 2
   forceRecul: 1
@@ -100,14 +100,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e7f05d3d05b0ccf42a86ac654197b23f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AnimationsGobelin
-  animator: {fileID: 8298181314859610300}
+  animator: {fileID: 3095800259176824360}
   vitesseMarche: 2.5
   delaiFumee: 1.5
   materiauFumee: {fileID: 2100000, guid: 9fa9e96984921df4488ae5cafc5ae26c, type: 2}
   declencherAttaque: 1
   objetLance: {fileID: 0}
   delaiReapparition: 1
---- !u!1001 &5352581153404958931
+--- !u!1001 &3865003247278291903
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -129,7 +129,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 2a517c4444479f14786f1efa0d09dce9, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: -0.00000004371139
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 2a517c4444479f14786f1efa0d09dce9, type: 3}
       propertyPath: m_LocalRotation.x
@@ -137,7 +137,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 2a517c4444479f14786f1efa0d09dce9, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 2a517c4444479f14786f1efa0d09dce9, type: 3}
       propertyPath: m_LocalRotation.z
@@ -169,26 +169,26 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 2a517c4444479f14786f1efa0d09dce9, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 8298181314859610300}
+      addedObject: {fileID: 3095800259176824360}
   m_SourcePrefab: {fileID: 100100000, guid: 2a517c4444479f14786f1efa0d09dce9, type: 3}
---- !u!137 &1510657457139145398 stripped
-SkinnedMeshRenderer:
-  m_CorrespondingSourceObject: {fileID: -2396233004390948251, guid: 2a517c4444479f14786f1efa0d09dce9, type: 3}
-  m_PrefabInstance: {fileID: 5352581153404958931}
+--- !u!4 &3614568080513801300 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 2a517c4444479f14786f1efa0d09dce9, type: 3}
+  m_PrefabInstance: {fileID: 3865003247278291903}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &5082692485087102338 stripped
+--- !u!1 &4134962138446677742 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 2a517c4444479f14786f1efa0d09dce9, type: 3}
-  m_PrefabInstance: {fileID: 5352581153404958931}
+  m_PrefabInstance: {fileID: 3865003247278291903}
   m_PrefabAsset: {fileID: 0}
---- !u!95 &8298181314859610300
+--- !u!95 &3095800259176824360
 Animator:
   serializedVersion: 7
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5082692485087102338}
+  m_GameObject: {fileID: 4134962138446677742}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 9100000, guid: f7bd9f93c3d93d24e9b374f080e31290, type: 2}
@@ -203,8 +203,8 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
---- !u!4 &5603191855955730232 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 2a517c4444479f14786f1efa0d09dce9, type: 3}
-  m_PrefabInstance: {fileID: 5352581153404958931}
+--- !u!137 &7718572996947155418 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -2396233004390948251, guid: 2a517c4444479f14786f1efa0d09dce9, type: 3}
+  m_PrefabInstance: {fileID: 3865003247278291903}
   m_PrefabAsset: {fileID: 0}
