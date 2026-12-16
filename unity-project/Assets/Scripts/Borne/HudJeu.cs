@@ -28,8 +28,15 @@ public class HudJeu : MonoBehaviour
     readonly Panneau[] panneaux = new Panneau[2];
     TextMeshProUGUI invitationJ2, chrono, etage;
     GameObject boss;
-    RectTransform remplissageBoss;
+    RectTransform remplissageBoss, traineeBoss;
     TextMeshProUGUI titreBoss;
+    Image imageBoss;
+    readonly List<Image> seuilsBoss = new List<Image>();
+    BossBase bossSuivi;
+    float vieAffichee = 1f, vieTrainee = 1f, traineeAttend, secousseBoss, flashPhase;
+    int dernierePhase = -1;
+    static readonly Color RougeBoss = new Color(0.85f, 0.2f, 0.2f);
+    static readonly Color OrSeuil = new Color(1f, 0.82f, 0.35f);
     string dernierNomBoss;
     string dernierChrono;
     int dernierEtage = -1;
@@ -83,10 +90,81 @@ public class HudJeu : MonoBehaviour
         var b = BossBase.Actuel;
         bool combatBoss = b != null && !b.EstMort;
         boss.SetActive(combatBoss);
-        if (combatBoss)
+        if (combatBoss) MettreBoss(b);
+    }
+
+    // Jauge du boss : traînée claire qui rattrape la vie après un instant, secousse à chaque coup, encoches aux
+    // seuils des phases (Roman, 16/12) et éclat doré quand une phase tombe.
+    void MettreBoss(BossBase b)
+    {
+        float dt = Time.unscaledDeltaTime;
+        float v = b.Vie01;
+        if (b != bossSuivi)
         {
-            remplissageBoss.anchorMax = new Vector2(b.Vie01, 1f);
-            if (b.NomAffiche != dernierNomBoss) { dernierNomBoss = b.NomAffiche; titreBoss.text = dernierNomBoss; }
+            bossSuivi = b;
+            vieAffichee = vieTrainee = v;
+            dernierePhase = -1;
+            PlacerSeuils(b.SeuilsPhases);
+        }
+        if (v < vieAffichee - 0.0001f)
+        {
+            secousseBoss = Mathf.Min(1f, secousseBoss + 0.35f + (vieAffichee - v) * 8f);
+            traineeAttend = 0.45f;
+        }
+        vieAffichee = v;
+        if (traineeAttend > 0f) traineeAttend -= dt;
+        else vieTrainee = Mathf.MoveTowards(vieTrainee, v, dt * Mathf.Max(0.12f, (vieTrainee - v) * 3f));
+        if (vieTrainee < v) vieTrainee = v;
+        remplissageBoss.anchorMax = new Vector2(v, 1f);
+        traineeBoss.anchorMax = new Vector2(vieTrainee, 1f);
+
+        secousseBoss = Mathf.Max(0f, secousseBoss - dt * 4f);
+        var rt = (RectTransform)boss.transform;
+        float s = secousseBoss * secousseBoss * 9f;
+        rt.anchoredPosition = new Vector2(Random.Range(-s, s), 48f + Random.Range(-s, s) * 0.6f);
+
+        var seuils = b.SeuilsPhases;
+        int phase = b.PhaseActuelle;
+        if (phase != dernierePhase)
+        {
+            if (dernierePhase >= 0 && phase > dernierePhase) flashPhase = 1f;
+            dernierePhase = phase;
+            for (int i = 0; i < seuilsBoss.Count; i++)
+                seuilsBoss[i].color = i < phase ? new Color(1f, 1f, 1f, 0.25f) : OrSeuil;
+        }
+        flashPhase = Mathf.Max(0f, flashPhase - dt * 1.5f);
+        imageBoss.color = Color.Lerp(RougeBoss, OrSeuil, flashPhase);
+        if (flashPhase > 0f) rt.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(flashPhase * Mathf.PI));
+        else rt.localScale = Vector3.one;
+        if (b.NomAffiche != dernierNomBoss) { dernierNomBoss = b.NomAffiche; titreBoss.text = dernierNomBoss; }
+    }
+
+    void PlacerSeuils(float[] seuils)
+    {
+        int n = seuils != null ? seuils.Length : 0;
+        var fond = (RectTransform)remplissageBoss.parent;
+        while (seuilsBoss.Count < n)
+        {
+            var img = Carre(fond, "SeuilPhase", OrSeuil);
+            var r = img.rectTransform;
+            r.anchorMin = r.anchorMax = new Vector2(0f, 0.5f);
+            r.sizeDelta = new Vector2(5f, 34f);
+            var losange = Carre(r, "Losange", Color.white).rectTransform;
+            losange.anchorMin = losange.anchorMax = new Vector2(0.5f, 1f);
+            losange.sizeDelta = new Vector2(11f, 11f);
+            losange.anchoredPosition = new Vector2(0f, 2f);
+            losange.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            seuilsBoss.Add(img);
+        }
+        for (int i = 0; i < seuilsBoss.Count; i++)
+        {
+            bool actif = i < n;
+            seuilsBoss[i].gameObject.SetActive(actif);
+            if (!actif) continue;
+            var r = seuilsBoss[i].rectTransform;
+            r.anchorMin = r.anchorMax = new Vector2(seuils[i], 0.5f);
+            r.anchoredPosition = Vector2.zero;
+            r.SetAsLastSibling();
         }
     }
 
@@ -271,7 +349,14 @@ public class HudJeu : MonoBehaviour
         Placer((RectTransform)boss.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(800f, 64f));
         titreBoss = Texte((RectTransform)boss.transform, "Gardien de l'étoile", 24, TextAlignmentOptions.Top, FontStyles.Bold);
         Etirer(titreBoss.rectTransform, 0f, 1f, 30f);
-        remplissageBoss = Barre((RectTransform)boss.transform, new Vector2(0f, 0f), 800f, 22f, new Color(0.85f, 0.2f, 0.2f), 0f);
+        remplissageBoss = Barre((RectTransform)boss.transform, new Vector2(0f, 0f), 800f, 22f, RougeBoss, 0f);
+        imageBoss = remplissageBoss.GetComponent<Image>();
+        traineeBoss = Carre((RectTransform)remplissageBoss.parent, "Trainee", new Color(1f, 0.92f, 0.8f, 0.85f)).rectTransform;
+        traineeBoss.anchorMin = Vector2.zero;
+        traineeBoss.anchorMax = new Vector2(0f, 1f);
+        traineeBoss.sizeDelta = Vector2.zero;
+        traineeBoss.anchoredPosition = Vector2.zero;
+        traineeBoss.SetSiblingIndex(0);
         boss.SetActive(false);
     }
 

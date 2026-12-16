@@ -21,7 +21,7 @@ public static class EffetsBoss
     {
         var go = new GameObject("Annonce souffle");
         go.transform.SetParent(boss, false);
-        go.transform.localPosition = new Vector3(0f, 0.06f, depart - 1.5f);
+        go.transform.localPosition = new Vector3(0f, 0.1f, depart - 1.5f);
         var mesh = new Mesh { name = "Cone" };
         const int n = 16;
         var v = new Vector3[n + 2];
@@ -58,7 +58,7 @@ public static class EffetsBoss
         Vector3 d = vers - depuis; d.y = 0f;
         if (d.sqrMagnitude < 0.01f) d = Vector3.forward;
         ligne.gameObject.SetActive(true);
-        ligne.position = new Vector3((depuis.x + vers.x) * 0.5f, depuis.y + 0.06f, (depuis.z + vers.z) * 0.5f);
+        ligne.position = new Vector3((depuis.x + vers.x) * 0.5f, depuis.y + 0.1f, (depuis.z + vers.z) * 0.5f);
         ligne.rotation = Quaternion.LookRotation(d.normalized) * Quaternion.Euler(90f, 0f, 0f);
         ligne.localScale = new Vector3(1.3f, d.magnitude, 1f);
     }

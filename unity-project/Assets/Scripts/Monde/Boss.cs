@@ -67,6 +67,7 @@ public class Boss : BossBase
         disque.gameObject.SetActive(false);
         ligne.gameObject.SetActive(false);
         LutinCamera.Shake(0.8f);
+        VictoireEtoile.SoignerLutins();
     }
 
     // Le pendentif à l'œil ralentit aussi le boss ; le gel ralentit ses déplacements.
