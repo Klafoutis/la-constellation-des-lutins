@@ -16,10 +16,10 @@ public class DortoirGobelins : MonoBehaviour
     [Tooltip("Secondes entre deux « Z » d'un même dormeur")]
     [SerializeField] float intervalleZ = 1.1f;
 
-    // Atlas des gobelins (4 x 4 cases) : case « noir » (1, 2), « peau_sombre » (1, 0).
-    static readonly Rect CaseNoir = new Rect(0.25f, 0.5f, 0.25f, 0.25f);
-    static readonly Vector2 UvPaupiere = new Vector2(0.375f, 0.125f);
-    static readonly Vector2 UvTrait = new Vector2(0.375f, 0.625f);
+    // Atlas KayKit des gobelins (4 palettes côte à côte, barbare en premier) : yeux = case (2,0) du barbare.
+    static readonly Rect CaseNoir = new Rect(2f / 32f, 0.75f, 1f / 32f, 0.25f);
+    static readonly Vector2 UvPaupiere = new Vector2(5.35f / 32f, 0.171f);   // peau sombre
+    static readonly Vector2 UvTrait = new Vector2(2.35f / 32f, 0.92f);        // noir des yeux
 
     class Dormeur
     {
@@ -73,7 +73,7 @@ public class DortoirGobelins : MonoBehaviour
         var smr = d.ennemi.GetComponentInChildren<SkinnedMeshRenderer>();
         if (smr == null || smr.sharedMesh == null) return;
         int idx = -1;
-        for (int i = 0; i < smr.bones.Length; i++) if (smr.bones[i] != null && smr.bones[i].name == "Tete") idx = i;
+        for (int i = 0; i < smr.bones.Length; i++) if (smr.bones[i] != null && smr.bones[i].name == "head") idx = i;
         if (idx < 0) return;
         d.tete = smr.bones[idx];
         var mesh = smr.sharedMesh;
