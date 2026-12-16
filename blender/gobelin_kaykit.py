@@ -1820,6 +1820,42 @@ def outils_pile(arm):
     return pile, (lambda d: [("rot", "head", X, d)]), bras
 
 
+def anims_trone(arm, clips):
+    """Chef 1, début du combat (Roman, 16/12) : la pile est assise sur le trône de livres de la bibliothèque, le chef
+    du haut lit un livre (à l'envers ; le livre est tenu par le jeu entre ses mains). « Trone » (boucle) puis
+    « Lever » : il jette le livre, bondit du trône et se reçoit, marteau en main (le jeu fait apparaître le marteau
+    et déplace le boss du trône au sol pendant le bond, images 16 à 32)."""
+    pile, tete, bras = outils_pile(arm)
+    X, Z = (1, 0, 0), (0, 0, 1)
+    att = clips["Attente"]; a0 = att.frame_range[0]
+    jl = {c: (os_monde("upperleg." + c), os_monde("lowerleg." + c), os_monde("foot." + c)) for c in "lr"}
+    h_, k_, p_ = jl["l"]
+    b = (p_ - k_).length
+    d = h_.z - (p_.z + b)                          # le bassin descend jusqu'à la hauteur des genoux
+    print("ASSIS bassin debout", round(h_.z, 3), "assis", round(h_.z - d, 3), "(avant échelle)")
+    assis = [("bas", "hips", -d)]
+    for c, sx in (("l", 1), ("r", -1)):           # cuisses à l'horizontale, jambes qui pendent un peu en avant
+        assis += [("dir", "upperleg." + c, (0.18 * sx, -1, -0.06)), ("dir", "lowerleg." + c, (0.06 * sx, -0.25, -1))]
+    lire = bras("r", (-0.35, -0.55, -0.75), (0.45, -0.85, 0.3)) + bras("l", (0.35, -0.55, -0.75), (-0.45, -0.85, 0.3))
+    tenu = [("dir", "upperarm.r", (-0.85, -0.2, -0.45)), ("dir", "lowerarm.r", (-0.35, -0.85, 0.4)), ("rot", "wrist.r", (0, 1, 0), -40),
+            ("dir", "upperarm.l", (0.6, -0.45, -0.3)), ("dir", "lowerarm.l", (0.2, -0.9, 0.2))]
+    pose = lambda f: (f, att, a0)
+    # --- assis : affalé en arrière, il penche la tête d'un côté puis de l'autre (il ne comprend pas le livre)
+    cles = []
+    for f, co, t, hoche in ((0, 0, -6, 14), (30, 2, 6, 18), (60, 0, -6, 14), (90, -2, 6, 20), (120, 0, -6, 14)):
+        cles.append(pose(f) + (assis + pile(-6, co, 2, 0) + lire + tete(hoche) + [("rot", "head", (0, 1, 0), t)],))
+    clips["Trone"] = clip_main(arm, "TroneT", cles)   # (« Assis » est déjà la pose des chefs portés)
+    # --- lever : sursaut (livre jeté), penché en avant, bond, réception accroupie, debout marteau en main
+    clips["Lever"] = clip_main(arm, "LeverT", [
+        pose(0) + (assis + pile(-6, 0, 2, 0) + lire + tete(14),),
+        pose(6) + (assis + pile(-10, 0, -8, 0) + bras("r", (-0.6, 0.2, 0.75), (-0.5, 0.3, 0.8)) + bras("l", (0.6, 0.2, 0.75), (0.5, 0.3, 0.8)) + tete(-12),),
+        pose(16) + (assis + pile(14, 0, 10, 0) + bras("r", (-0.5, 0.3, -0.8), (-0.3, 0.5, -0.8)) + bras("l", (0.5, 0.3, -0.8), (0.3, 0.5, -0.8)) + tete(4),),
+        pose(24) + (pile(-4, 0, -6, 0, 0.5) + bras("r", (-0.7, 0.1, 0.7), (-0.4, -0.2, 0.9)) + bras("l", (0.7, 0.1, 0.7), (0.4, -0.2, 0.9)) + tete(-6),),
+        pose(32) + (pile(10, 0, 8, 0, -0.45) + tenu + tete(8),),
+        pose(46) + (pile() + tenu,)], sec=(6, 24))
+    for n in ("Trone", "Lever"): clips[n].name = n
+
+
 POIGNET_F = float(os.environ.get("POIGNET_F", -10))
 POIGNET_B = float(os.environ.get("POIGNET_B", 60))
 
@@ -1983,6 +2019,7 @@ if CHEF:
     if PHASE == 1:
         for n_ in ("Attente", "Marche", "Onde", "Balayage", "Saut"): clips[n_].name += "_pack"
         anims_marteau(arm, clips)
+        anims_trone(arm, clips)
     elif PHASE > 1:
         anims_dyn(arm, clips)
 if TYPE == "paves":

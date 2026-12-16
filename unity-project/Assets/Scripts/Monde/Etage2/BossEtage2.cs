@@ -47,7 +47,7 @@ public class BossEtage2 : BossBase
     readonly HashSet<PlayerStats> touches = new HashSet<PlayerStats>();
 
     public override bool CiblePrioritaire => true;
-    protected override bool Invulnerable => transition || enDialogue;
+    protected override bool Invulnerable => transition || enDialogue || surTrone;
     // Sa vie ne descend pas sous le seuil du chef en cours : le coup qui l'y amène fait tomber la couronne.
     public override float[] SeuilsPhases => seuils;
     static readonly float[] seuils = { 0.75f, 0.5f, 0.25f };
@@ -110,7 +110,8 @@ public class BossEtage2 : BossBase
         reculModele = Mathf.Lerp(reculModele, 0f, 1f - Mathf.Exp(-dt * 10f));
         float vit = Plat(voulu).magnitude;
         penche = Mathf.Lerp(penche, Mathf.Clamp(vit * 2.2f, 0f, 14f), 1f - Mathf.Exp(-dt * 8f));
-        m.transform.localPosition = basePos[chef] + Vector3.back * reculModele;
+        m.transform.localPosition = basePos[chef] + Vector3.back * reculModele + (chef == 0 ? decalAssis : Vector3.zero);
+        TenirLivre();
         m.transform.localRotation = Quaternion.AngleAxis(penche, Vector3.right) * baseRot[chef];
         if (trainees[chef] != null) trainees[chef].emitting = Time.time < traineeJusqua;
         // poussière sous les pieds quand il court ou bondit
@@ -189,24 +190,145 @@ public class BossEtage2 : BossBase
     {
         bool premier = !EstReveille;
         base.Reveiller();
-        if (premier && EstReveille) StartCoroutine(Combat());
+        if (premier && EstReveille) StartCoroutine(surTrone ? Intro() : Combat());
     }
 
     protected override Vector3 Comportement()
     {
         var v = voulu;
-        Allure(Plat(v).magnitude);
-        if (Salle != null && v.sqrMagnitude > 0.0001f && Salle.Place(transform.position, v, rayons[chef] + 0.6f) < 0.3f) v = Vector3.zero;
+        Allure(sautTrone ? 0f : Plat(v).magnitude);
+        if (!sautTrone && Salle != null && v.sqrMagnitude > 0.0001f && Salle.Place(transform.position, v, rayons[chef] + 0.6f) < 0.3f) v = Vector3.zero;
         return v;
+    }
+
+    // ---------------------------------------------------------------- trône de la bibliothèque (Roman, 16/12)
+    // Dans la bibliothèque des gnomes, la pile attend assise sur le trône de livres, le chef du haut plongé dans un
+    // livre (à l'envers). Quand un lutin approche : il jette le livre, tire le marteau du sac et bondit du trône.
+    bool surTrone, sautTrone, lecture;
+    SalleBibliotheque bibliotheque;
+    Vector3 decalAssis;
+    Transform livre, mainG, mainD, teteChef;
+    Renderer marteau;
+    [SerializeField] float distanceReveilTrone = 8.5f;
+
+    void Start()
+    {
+        bibliotheque = SalleBibliotheque.De(this);
+        if (bibliotheque == null || anim == null) return;
+        foreach (var r in chefs[0].GetComponentsInChildren<Renderer>(true)) if (r.name == "Marteau") marteau = r;
+        foreach (var t in chefs[0].GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name == "hand.l") mainG = t;
+            else if (t.name == "hand.r") mainD = t;
+            else if (t.name == "head") teteChef = t;
+        }
+        bool aClip = false;
+        foreach (var c in anim.runtimeAnimatorController.animationClips) if (c.name == "Trone") aClip = true;
+        if (!aClip) return;
+        surTrone = lecture = true;
+        corps.enabled = false;
+        transform.SetPositionAndRotation(bibliotheque.PointTrone, bibliotheque.transform.rotation * Quaternion.Euler(0f, 180f, 0f));
+        corps.enabled = true;
+        anim.Play("Trone", 0, 0f);
+        anim.Update(0f);
+        // le modèle descend pour que le bassin du porteur repose sur l'assise (le boss est posé sur son dessus)
+        Transform hanches = null;
+        foreach (var t in chefs[0].GetComponentsInChildren<Transform>(true)) if (t.name == "hips") { hanches = t; break; }
+        if (hanches != null) decalAssis = Vector3.up * (0.14f - (hanches.position.y - transform.position.y - 0.08f));
+        if (marteau != null) marteau.forceRenderingOff = true;   // (pas enabled : l'animation le rallume)
+        var l = bibliotheque.LivreLecture;
+        if (l != null) { livre = l.transform; livre.gameObject.SetActive(true); }
+    }
+
+    bool LutinPresDuTrone()
+    {
+        var m = LutinsManager.Instance;
+        if (m == null) return false;
+        foreach (var p in m.Players)
+            if (p != null && !p.IsDead && Plat(p.transform.position - transform.position).magnitude < distanceReveilTrone) return true;
+        return false;
+    }
+
+    IEnumerator Intro()
+    {
+        float attente = 0f;
+        while (!LutinPresDuTrone() && attente < 14f) { attente += Time.deltaTime; yield return null; }
+        yield return Dialogue(repliquesDebut);           // toujours assis, le livre à la main
+        Declencher("Lever");                              // images 0-46 à 24 i/s
+        yield return new WaitForSeconds(0.25f);
+        lecture = false;
+        if (livre != null) StartCoroutine(JeterLivre());
+        yield return new WaitForSeconds(0.42f);
+        // bond (images 16 à 32) : il avance au-dessus du bord du trône et retombe au sol, le marteau sort du sac
+        sautTrone = true;
+        Vector3 depart = transform.position, arrivee = bibliotheque.PointReception;
+        Vector3 d0 = decalAssis;
+        float t = 0f, duree = 0.67f;
+        bool sorti = false;
+        while (t < duree)
+        {
+            t += Time.deltaTime;
+            voulu = Plat(arrivee - depart) / duree;
+            decalAssis = Vector3.Lerp(d0, Vector3.zero, t / duree);
+            if (!sorti && t > 0.3f)
+            {
+                sorti = true;
+                if (marteau != null) marteau.forceRenderingOff = false;
+                EffetsChefs.Poussiere(transform.position + Vector3.up * 2.2f - transform.forward * 0.4f, 0.5f, 6);
+            }
+            yield return null;
+        }
+        voulu = Vector3.zero;
+        decalAssis = Vector3.zero;
+        sautTrone = false;
+        LutinCamera.Shake(0.5f);
+        EffetsChefs.Poussiere(transform.position, 2f, 16);
+        SalleBibliotheque.Souffle(transform.position, 2.5f);
+        Rebond(1.2f);
+        yield return new WaitForSeconds(0.6f);
+        surTrone = false;
+        yield return Combat(false);
+    }
+
+    // Le livre part en tournoyant et retombe ouvert par terre, devant le trône.
+    IEnumerator JeterLivre()
+    {
+        livre.SetParent(transform.parent, true);
+        Vector3 a = livre.position;
+        Vector3 b = transform.position + transform.forward * 2.6f + transform.right * 1.3f;
+        b.y = transform.parent != null ? transform.parent.position.y + 0.09f : 0.09f;
+        Quaternion ra = livre.rotation, rb = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        float t = 0f;
+        while (t < 0.8f)
+        {
+            t += Time.deltaTime;
+            float k = t / 0.8f;
+            livre.position = Vector3.Lerp(a, b, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 1.4f;
+            livre.rotation = Quaternion.Slerp(ra, rb, k) * Quaternion.Euler(k * 540f, 0f, k * 200f) ;
+            yield return null;
+        }
+        livre.SetPositionAndRotation(b, rb);
+        SalleBibliotheque.Souffle(b, 0.6f);
+    }
+
+    // Le livre suit les mains du chef du haut (à l'envers) tant qu'il lit.
+    void TenirLivre()
+    {
+        if (!lecture || livre == null || mainG == null || mainD == null) return;
+        Vector3 milieu = (mainG.position + mainD.position) * 0.5f;
+        Vector3 haut = teteChef != null ? (teteChef.position - milieu).normalized : Vector3.up;
+        var avant = Vector3.ProjectOnPlane(transform.forward, haut);
+        if (avant.sqrMagnitude < 1e-4f) avant = transform.forward;
+        livre.SetPositionAndRotation(milieu + haut * 0.04f, Quaternion.LookRotation(avant, haut) * Quaternion.Euler(0f, 180f, 0f));
     }
 
     protected override void Attaquer() { }
 
     // ---------------------------------------------------------------- déroulé du combat
-    IEnumerator Combat()
+    IEnumerator Combat(bool entree = true)
     {
-        Declencher("Entree");
-        yield return Dialogue(repliquesDebut);
+        if (entree) Declencher("Entree");
+        if (entree) yield return Dialogue(repliquesDebut);   // (bibliothèque : dit sur le trône, avant le saut)
         yield return Pause(0.6f);
         while (!EstMort)
         {
@@ -319,6 +441,7 @@ public class BossEtage2 : BossBase
         LutinCamera.Shake(0.6f);
         HitStop.Declencher(0.06f);
         ImpactBouclier.Creer(c, Plat(transform.forward), 2.6f, 0.35f, 0f);
+        SalleBibliotheque.Souffle(c, 2f);
         Rebond(1.3f);
         EffetsChefs.Etincelles(c + Vector3.up * 0.2f, new Color(1f, 0.8f, 0.45f), 20, 6f, 0.14f, 1.2f);
         yield return Pause(0.5f);
@@ -389,6 +512,7 @@ public class BossEtage2 : BossBase
         LutinCamera.Shake(0.8f);
         HitStop.Declencher(0.08f);
         ImpactBouclier.Creer(Impact, Plat(transform.forward), 3f, 0.4f, 0f);
+        SalleBibliotheque.Souffle(Impact, 2.4f);
         Rebond(1.6f);
         EffetsChefs.Etincelles(Impact + Vector3.up * 0.2f, new Color(1f, 0.8f, 0.45f), 26, 7f, 0.15f, 1.2f);
         yield return Onde(Impact, 2.4f);   // marteau planté au sol pendant que l'onde part : fenêtre pour taper
@@ -735,6 +859,7 @@ public class BossEtage2 : BossBase
         LutinCamera.Shake(0.6f);
         HitStop.Declencher(0.06f);
         ImpactBouclier.Creer(point, Plat(transform.forward), 2.6f, 0.35f, 0f);
+        SalleBibliotheque.Souffle(point, 2f);
         Rebond(1.5f);
         t = 0f;
         while (t < 0.35f) { t += Time.deltaTime; float rr = Mathf.Lerp(1f, 3f, t / 0.35f); anneau.localScale = new Vector3(rr * 2f, 1f, rr * 2f); yield return null; }
