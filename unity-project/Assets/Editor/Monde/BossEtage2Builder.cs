@@ -13,8 +13,7 @@ public static class BossEtage2Builder
     const string SalleOrigine = "Assets/Prefabs/Salles/Etage1/Speciales/Salle_Boss.prefab";
     const string SalleBoss = "Assets/Prefabs/Salles/Etage2/Speciales/Salle_Boss_Chefs.prefab";
     const string Banque = "Assets/Data/Salles/BanqueSalles_Etage2.asset";
-    const int Cote = 20;
-    static readonly string[] Boucles = { "Attente", "Marche", "Course", "Tourbillon", "Spirale", "Rayon", "Garde" };
+    static readonly string[] Boucles = { "Attente", "Marche", "Course", "Tourbillon", "Spirale", "Rayon", "Garde", "Trone" };
 
     [MenuItem("Monde/Boss étage 2/Brancher les chefs gobelins et la salle du boss")]
     public static void Tout()
@@ -117,7 +116,7 @@ public static class BossEtage2Builder
             var ta = sm.AddAnyStateTransition(e);
             ta.AddCondition(AnimatorConditionMode.If, 0, kv.Key);
             ta.duration = 0.12f; ta.canTransitionToSelf = false;
-            if (kv.Key == "Mort") continue;
+            if (kv.Key == "Mort" || kv.Key == "Trone") continue;   // figé : la mort ; en boucle jusqu'au « Lever » : le trône
             var tr = e.AddTransition(attente);
             tr.hasExitTime = true; tr.exitTime = Boucles.Contains(kv.Key) ? 3f : 0.92f; tr.duration = 0.2f;
         }
@@ -177,6 +176,14 @@ public static class BossEtage2Builder
                 Lignes(so.FindProperty("repliquesMort"), new[,] {
                     { "Le dernier chef", "(Texte provisoire) Elle brillait si fort, cette étoile... Prenez-la." } });
             }
+            // Bibliothèque des gnomes (16/12) : début du combat au saut du trône. Remplacé seulement si le texte est
+            // encore le provisoire de Claude (Roman écrira les siens).
+            var debut = so.FindProperty("repliquesDebut");
+            if (debut.arraySize == 0 || debut.GetArrayElementAtIndex(0).FindPropertyRelative("texte").stringValue.StartsWith("(Texte provisoire) Des lutins"))
+                Lignes(debut, new[,] {
+                    { "Le chef du haut", "(Texte provisoire) Chut ! Je lis ! ... Bon. Ces gribouillis de gnomes, ça se lit dans quel sens ?" },
+                    { "Les chefs d'en dessous", "(Texte provisoire) Chef ! Des lutins ! Ils cherchent l'escalier secret !" },
+                    { "Le chef du haut", "(Texte provisoire) Personne ne monte dans la tour. Personne ! Le marteau, vite !" } });
             so.ApplyModifiedPropertiesWithoutUndo();
             var cc = racine.GetComponent<CharacterController>();
             cc.radius = 0.85f; cc.height = 3.2f; cc.center = new Vector3(0f, 1.6f + cc.skinWidth, 0f);
@@ -199,28 +206,24 @@ public static class BossEtage2Builder
         }
     }
 
-    // Salle provisoire (Roman : la vraie salle viendra plus tard) : la salle de boss de base agrandie à 20 x 20,
-    // escalier, sortie et étoile reculés au fond, dalles sur toute la surface, les chefs au centre face à l'entrée.
+    // Salle du boss : la bibliothèque des gnomes (Roman, 16/12 ; SalleBibliothequeBuilder), 24 x 22 m, construite sur
+    // la salle de boss de base : dalles sur toute la surface, les chefs assis sur le trône de livres au fond.
     static void CreerSalle(GameObject boss)
     {
         var racine = PrefabUtility.LoadPrefabContents(SalleOrigine);
         try
         {
-            racine.name = "Salle du boss (chefs gobelins)";
-            float dz = Cote / 2f - 6f;
-            foreach (Transform c in racine.transform)
-            {
-                if (c.name == "Sol") { c.localScale = new Vector3(Cote, 0.2f, Cote); continue; }
-                if (c.name == "Ennemis" || c.name == "Dalles") continue;
-                c.localPosition += new Vector3(0f, 0f, dz);
-            }
+            racine.name = "Salle du boss (bibliothèque des gnomes)";
+            int lx = SalleBibliothequeBuilder.LX, lz = SalleBibliothequeBuilder.LZ;
+            var sol = racine.transform.Find("Sol");
+            if (sol != null) sol.localScale = new Vector3(lx, 0.2f, lz);
             var dalles = racine.transform.Find("Dalles");
             if (dalles != null)
             {
                 var modeles = dalles.Cast<Transform>().ToArray();
                 var alea = new System.Random(12);
-                for (int x = -Cote / 2 + 1; x < Cote / 2; x += 2)
-                    for (int z = -Cote / 2 + 1; z < Cote / 2; z += 2)
+                for (int x = -lx / 2 + 1; x < lx / 2; x += 2)
+                    for (int z = -lz / 2 + 1; z < lz / 2; z += 2)
                     {
                         if (Mathf.Abs(x) <= 5 && Mathf.Abs(z) <= 5) continue;
                         var d = Object.Instantiate(modeles[alea.Next(modeles.Length)].gameObject, dalles);
@@ -231,24 +234,10 @@ public static class BossEtage2Builder
             var ennemis = racine.transform.Find("Ennemis");
             foreach (Transform e in ennemis.Cast<Transform>().ToArray()) Object.DestroyImmediate(e.gameObject);
             var b = (GameObject)PrefabUtility.InstantiatePrefab(boss, ennemis);
-            b.transform.localPosition = new Vector3(0f, 0f, 1f);
+            b.transform.localPosition = new Vector3(0f, 0f, 4.1f);   // au départ du combat, il est replacé sur le trône
             b.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
 
-            // taille et zones bloquées (l'escalier, reculé de dz)
-            var ms = racine.GetComponent<ModeleSalle>();
-            var so = new SerializedObject(ms);
-            var rects = so.FindProperty("rectangles");
-            rects.arraySize = 1;
-            rects.GetArrayElementAtIndex(0).rectIntValue = new RectInt(-Cote / 2, -Cote / 2, Cote, Cote);
-            var bloq = so.FindProperty("zonesBloquees");
-            for (int i = 0; i < bloq.arraySize; i++)
-            {
-                var r = bloq.GetArrayElementAtIndex(i).rectIntValue;
-                r.y += (int)dz;
-                bloq.GetArrayElementAtIndex(i).rectIntValue = r;
-            }
-            so.FindProperty("nomSalle").stringValue = "Salle du boss (chefs gobelins)";
-            so.ApplyModifiedPropertiesWithoutUndo();
+            SalleBibliothequeBuilder.Habiller(racine);
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(SalleBoss));
             var prefab = PrefabUtility.SaveAsPrefabAsset(racine, SalleBoss);
 
