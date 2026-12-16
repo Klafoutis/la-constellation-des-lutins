@@ -107,6 +107,9 @@ public class BossEtage1 : BossBase
     public override bool CiblePrioritaire => !phase2Visuel;
     protected override bool Invulnerable => etat == Etat.Sommeil || etat == Etat.Brisure || etat == Etat.Apparition || etat == Etat.Dialogue;
     protected override float PlancherVie => phase2 ? float.MinValue : vieDepart * 0.5f;
+    public override float[] SeuilsPhases => seuils;
+    static readonly float[] seuils = { 0.5f };
+    public override int PhaseActuelle => phase2 ? 1 : 0;
     // Le pendentif à l'œil ralentit aussi le boss ; le gel ralentit ses déplacements.
     float Ralenti => (1f + EffetsBonus.RalentissementAttaquesEnnemis) / Mathf.Max(0.1f, MultiplicateurVitesse);
 

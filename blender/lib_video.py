@@ -79,6 +79,7 @@ def clips(chemin, arm, liste, centre=(0, 0, 1), rayon=1.3, taille=540, yaw=25, p
                 return
     bpy.app.handlers.frame_change_pre.clear()
     bpy.app.handlers.frame_change_pre.append(titre)
+    if hasattr(sc.render.image_settings, "media_type"): sc.render.image_settings.media_type = 'VIDEO'   # Blender 5
     sc.render.image_settings.file_format = 'FFMPEG'
     sc.render.ffmpeg.format = 'MPEG4'
     sc.render.ffmpeg.codec = 'H264'

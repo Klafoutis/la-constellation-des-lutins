@@ -18,7 +18,7 @@ public static class ModelesEtage2Builder
     public static void GobelinEpee()
     {
         var modele = Importer(Dossier + "/Gobelin_Epee.fbx");
-        var mat = Materiau("Gobelin", Dossier + "/Gobelin_Atlas.png");
+        var mat = Materiau("Gobelin", Dossier + "/Gobelin_KayKit_Atlas.png");
         var ctrl = Controleur(Dossier + "/Gobelin_Epee.controller", Dossier + "/Gobelin_Epee.fbx", true);
         Brancher("Assets/Prefabs/Monde/Etage2/Gobelin_Epee.prefab", modele, mat, ctrl,
                  new[] { "Corps", "Tete", "OreilleG", "OreilleD", "Nez", "Epee" }, false, null);
@@ -28,7 +28,7 @@ public static class ModelesEtage2Builder
     public static void GobelinFioles()
     {
         var modele = Importer(Dossier + "/Gobelin_Fioles.fbx");
-        var mat = Materiau("Gobelin", Dossier + "/Gobelin_Atlas.png");
+        var mat = Materiau("Gobelin", Dossier + "/Gobelin_KayKit_Atlas.png");
         var ctrl = Controleur(Dossier + "/Gobelin_Fioles.controller", Dossier + "/Gobelin_Fioles.fbx", false);
         Brancher("Assets/Prefabs/Monde/Etage2/Gobelin_Fioles.prefab", modele, mat, ctrl,
                  new[] { "Corps", "Tete", "OreilleG", "OreilleD", "Nez", "Sacoche", "FioleEnMain" }, true, "Fiole");
@@ -38,7 +38,7 @@ public static class ModelesEtage2Builder
     public static void GobelinEpines()
     {
         var modele = Importer(Dossier + "/Gobelin_Epines.fbx");
-        var mat = Materiau("Gobelin", Dossier + "/Gobelin_Atlas.png");
+        var mat = Materiau("Gobelin", Dossier + "/Gobelin_KayKit_Atlas.png");
         var ctrl = Controleur(Dossier + "/Gobelin_Epines.controller", Dossier + "/Gobelin_Epines.fbx", false);
         var provisoires = new[] { "Corps", "Tete", "OreilleG", "OreilleD", "Nez" }
             .Concat(Enumerable.Range(0, 40).Select(i => "Epine " + i)).ToArray();
@@ -50,7 +50,7 @@ public static class ModelesEtage2Builder
     {
         const string prefab = "Assets/Prefabs/Monde/Etage2/Gobelin_Paves.prefab";
         var modele = Importer(Dossier + "/Gobelin_Paves.fbx");
-        var mat = Materiau("Gobelin", Dossier + "/Gobelin_Atlas.png");
+        var mat = Materiau("Gobelin", Dossier + "/Gobelin_KayKit_Atlas.png");
         var ctrl = Controleur(Dossier + "/Gobelin_Paves.controller", Dossier + "/Gobelin_Paves.fbx", false);
         Brancher(prefab, modele, mat, ctrl, new[] { "Corps", "Tete", "OreilleG", "OreilleD", "Nez" }, true, null);
 
@@ -59,8 +59,8 @@ public static class ModelesEtage2Builder
         try
         {
             var os_ = racine.transform.Find("Modele").GetComponentsInChildren<Transform>(true);
-            var mainD = os_.First(t => t.name == "MainD");
-            var avantBras = os_.First(t => t.name == "AvantBrasD");
+            var mainD = os_.First(t => t.name == "handslot.r");
+            var avantBras = os_.First(t => t.name == "lowerarm.r");
             var ancienPave = racine.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "PaveEnMain");
             var poing = new GameObject("Main").transform;
             poing.SetParent(mainD, false);
@@ -249,7 +249,7 @@ public static class ModelesEtage2Builder
             var go = (GameObject)PrefabUtility.InstantiatePrefab(modele, racine.transform);
             go.name = "Modele";
             go.transform.localPosition = Vector3.zero;
-            go.transform.localRotation = Quaternion.identity;
+            go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);   // modèles KayKit (gobelin_kaykit.py) : face vers -z à l'import
             go.transform.localScale = Vector3.one;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {

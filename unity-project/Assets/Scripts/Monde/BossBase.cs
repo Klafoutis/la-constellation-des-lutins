@@ -17,6 +17,9 @@ public abstract class BossBase : Ennemi
     public virtual string NomAffiche => nomAffiche;
     // Vrai : les lutins le visent toujours, sauf si un autre ennemi est à leur portée (LutinAttack).
     public virtual bool CiblePrioritaire => false;
+    // Parts de vie (de 1 à 0) où commence chaque nouvelle phase : marquées sur la jauge du HUD.
+    public virtual float[] SeuilsPhases => null;
+    public virtual int PhaseActuelle => 0;
 
     protected override void Awake()
     {
