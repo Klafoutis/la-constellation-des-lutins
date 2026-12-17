@@ -29,6 +29,14 @@ on les lit et on les supprime dans le back-office.
 
 `config.php` et `data/*.json` ne sont jamais commités (`.gitignore`).
 
+## Jeu en ligne sur le VPS (sans Anatidae)
+
+Le jeu appelle l'API par `<domaine>/proxy?url=…` (proxy d'Anatidae sur la borne). Sur le VPS, `proxy.php` joue ce rôle
+(le `.htaccess` renvoie `/proxy` vers lui ; il n'accepte que les adresses `/api/` du même domaine).
+Mise en place : le site (ce dossier) à la racine du domaine, le build WebGL dans `jeu/`, et dans `jeu/config-vps.json` :
+`{ "url": "https://<domaine>/api/", "cle": "<cle_api de config.php>" }`. Il faut l'extension PHP `curl`
+et `mod_rewrite` (`sudo a2enmod rewrite`, `AllowOverride All`).
+
 ## Brancher le jeu sur la borne
 
 À côté de `index.html` du jeu (dossier `tourdesetoiles` d'Anatidae), créer `config-vps.json` :
