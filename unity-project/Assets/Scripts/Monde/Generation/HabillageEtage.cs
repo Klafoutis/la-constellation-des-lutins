@@ -604,7 +604,7 @@ public class HabillageEtage : ScriptableObject
         l.type = LightType.Point;
         l.color = couleurFlamme;
         l.intensity = intensiteTorche;
-        l.range = porteeTorche * ReglagesPerf.Portee;
+        l.range = porteeTorche;
         l.shadows = LightShadows.None;
         // Toujours par pixel : avec un nombre limité de lumières par objet, chaque dalle gardait les plus
         // fortes à cet instant, et le vacillement les faisait changer d'une image à l'autre (sol en damier).
@@ -753,7 +753,7 @@ public class HabillageEtage : ScriptableObject
             l.type = LightType.Point;
             l.color = couleurAmbianceSalle;
             l.intensity = intensiteAmbianceSalle;
-            l.range = (cote * 0.75f + 3f) * ReglagesPerf.Portee;
+            l.range = cote * 0.75f + 3f;
             l.shadows = LightShadows.None;
             // Toujours par pixel : sinon chaque dalle choisit ses lumières à part (taches, clignotements).
             l.renderMode = LightRenderMode.ForcePixel;
