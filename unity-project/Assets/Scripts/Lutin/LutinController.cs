@@ -21,6 +21,10 @@ public class LutinController : MonoBehaviour
     float verticalSpeed;
     Vector3 facing = Vector3.forward;
 
+    // Délai (s, temps réel) pendant lequel un appui sur esquive est gardé en attendant de pouvoir l'exécuter.
+    const float DodgeBuffer = 0.25f;
+    float dodgeBufferUntil;
+
     // Esquive en cours
     float dodgeTimer;
     float dodgeDuration;
@@ -107,9 +111,13 @@ public class LutinController : MonoBehaviour
         moveDirection = wish;
 
         // L'esquive peut annuler la fin d'un coup (récupération), pas sa préparation ni la frappe.
+        // Un appui trop tôt (pendant la préparation ou le coup, l'arrêt sur image, le temps de recharge) est gardé
+        // un instant et joué dès que l'esquive est possible : sinon il était perdu et le lutin ne bougeait pas.
         bool canDodge = attack == null || attack.CanDodge;
-        if (input.DodgePressed && !IsDodging && Time.time >= nextDodgeTime && canDodge)
+        if (input.DodgePressed) dodgeBufferUntil = Time.unscaledTime + DodgeBuffer;
+        if (Time.unscaledTime <= dodgeBufferUntil && !IsDodging && Time.time >= nextDodgeTime && canDodge)
         {
+            dodgeBufferUntil = 0f;
             if (attack != null) attack.Cancel();
             StartDodge(wish, tier);
         }
