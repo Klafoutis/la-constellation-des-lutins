@@ -15,7 +15,6 @@
   <body>
     <canvas id="unity-canvas" width={{{ WIDTH }}} height={{{ HEIGHT }}} tabindex="-1" style="width: {{{ WIDTH }}}px; height: {{{ HEIGHT }}}px; background: {{{ BACKGROUND_FILENAME ? 'url(\'Build/' + BACKGROUND_FILENAME.replace(/'/g, '%27') + '\') center / cover' : BACKGROUND_COLOR }}}"></canvas>
     <script src="Build/{{{ LOADER_FILENAME }}}"></script>
-    <script src="TemplateData/resolution.js"></script>
     <script>
       createUnityInstance(document.querySelector("#unity-canvas"), {
         arguments: [],
@@ -31,15 +30,11 @@
         symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
 #endif
         streamingAssetsUrl: "StreamingAssets",
-        // Résolution de rendu : 1 pixel du jeu par pixel CSS au départ (sinon un zoom Windows à 125 % fait
-        // calculer 2400 × 1350 au lieu de 1920 × 1080), puis adaptée pour viser 60 FPS (TemplateData/resolution.js).
-        devicePixelRatio: parseFloat((location.search.match(/[?&]res=([0-9.]+)/) || [])[1]) || 1,
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
       }).then(function (unityInstance) {
         document.querySelector("#unity-canvas").focus();
-        if (window.ResolutionAdaptative) window.ResolutionAdaptative(unityInstance);
       }).catch(function (message) {
         console.error(message);
       });

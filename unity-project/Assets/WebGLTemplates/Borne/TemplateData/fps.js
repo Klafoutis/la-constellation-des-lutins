@@ -32,8 +32,7 @@
     el.style.color = couleur(moy);
     el.textContent = Math.round(inst) + " FPS\n" +
       "moy 10 s  " + moy.toFixed(1) + "  (pire " + Math.round(pire) + " ms)\n" +
-      "moy partie " + partie.toFixed(1) +
-      (window.echelleRendu ? "\nrendu " + Math.round(window.echelleRendu * 100) + " %" : "");
+      "moy partie " + partie.toFixed(1);
   }
   requestAnimationFrame(tick);
 })();
