@@ -41,6 +41,12 @@ public class HudJeu : MonoBehaviour
     string dernierChrono;
     int dernierEtage = -1;
 
+    // Tuto du début de partie : rappel des deux boutons sur les côtés, pendant 2 minutes de jeu (hors pauses).
+    const float DureeTuto = 120f, FonduTuto = 2f;
+    readonly GameObject[] tuto = new GameObject[2];
+    readonly CanvasGroup[] groupesTuto = new CanvasGroup[2];
+    float tempsTuto;
+
     public static HudJeu Assurer(GameObject hote)
     {
         if (Instance != null) return Instance;
@@ -53,6 +59,12 @@ public class HudJeu : MonoBehaviour
         Instance = this;
         Construire();
     }
+
+    void OnEnable() => GameEvents.RunStarted += NouvellePartie;
+
+    void OnDisable() => GameEvents.RunStarted -= NouvellePartie;
+
+    void NouvellePartie() => tempsTuto = 0f;
 
     void OnDestroy()
     {
@@ -87,10 +99,25 @@ public class HudJeu : MonoBehaviour
         int e = s != null ? s.Etage : 1;
         if (e != dernierEtage) { dernierEtage = e; etage.text = $"Étage {e}"; }
 
+        MettreTuto(m);
+
         var b = BossBase.Actuel;
         bool combatBoss = b != null && !b.EstMort;
         boss.SetActive(combatBoss);
         if (combatBoss) MettreBoss(b);
+    }
+
+    // Temps de jeu = temps à l'échelle du jeu : il s'arrête pendant les menus de loot et du marchand.
+    void MettreTuto(LutinsManager m)
+    {
+        tempsTuto += Time.deltaTime;
+        float reste = DureeTuto - tempsTuto;
+        for (int i = 0; i < tuto.Length; i++)
+        {
+            bool actif = reste > 0f && i < m.Players.Count;
+            tuto[i].SetActive(actif);
+            if (actif) groupesTuto[i].alpha = Mathf.Clamp01(reste / FonduTuto) * 0.9f;
+        }
     }
 
     // Jauge du boss : traînée claire qui rattrape la vie après un instant, secousse à chaque coup, encoches aux
@@ -343,6 +370,9 @@ public class HudJeu : MonoBehaviour
         etage.color = new Color(1f, 1f, 1f, 0.8f);
         Placer(etage.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -64f), new Vector2(240f, 30f));
 
+        tuto[0] = ConstruireTuto(racine, 1, false, 0);
+        tuto[1] = ConstruireTuto(racine, 2, true, 1);
+
         // Vie du boss
         boss = new GameObject("Boss", typeof(RectTransform));
         boss.transform.SetParent(racine, false);
@@ -418,6 +448,51 @@ public class HudJeu : MonoBehaviour
 
         p.racine.SetActive(false);
         return p;
+    }
+
+    // Rappel des boutons d'un lutin, en bas de l'écran sur le côté de son panneau (joueur 1 à gauche, 2 à droite).
+    GameObject ConstruireTuto(RectTransform parent, int joueur, bool droite, int index)
+    {
+        var ancre = new Vector2(droite ? 1f : 0f, 0f);
+        var go = new GameObject("Tuto joueur " + joueur, typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+        go.transform.SetParent(parent, false);
+        var rt = (RectTransform)go.transform;
+        Placer(rt, ancre, ancre, new Vector2(droite ? -24f : 24f, 24f), new Vector2(330f, 150f));
+        var fond = go.GetComponent<Image>();
+        fond.color = new Color(0.04f, 0.05f, 0.12f, 0.6f);
+        fond.raycastTarget = false;
+        groupesTuto[index] = go.GetComponent<CanvasGroup>();
+        groupesTuto[index].blocksRaycasts = false;
+        var couleur = GameSettings.CouleurLutin(joueur);
+
+        var bord = Carre(rt, "Bordure", couleur).rectTransform;
+        bord.anchorMin = new Vector2(droite ? 1f : 0f, 0f);
+        bord.anchorMax = new Vector2(droite ? 1f : 0f, 1f);
+        bord.pivot = new Vector2(droite ? 1f : 0f, 0.5f);
+        bord.sizeDelta = new Vector2(6f, 0f);
+        bord.anchoredPosition = Vector2.zero;
+
+        var titre = Texte(rt, "Lutin " + joueur + " · Comment jouer", 22, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+        titre.color = couleur;
+        Ligne(titre.rectTransform, 22f, -8f, 300f, 30f);
+        LigneTuto(rt, "1", "Attaquer · ouvrir", -44f);
+        LigneTuto(rt, "2", "Esquiver", -78f);
+        var note = Texte(rt, "Pas d'esquive pendant un coup", 17, TextAlignmentOptions.TopLeft);
+        note.color = new Color(1f, 1f, 1f, 0.7f);
+        Ligne(note.rectTransform, 22f, -116f, 300f, 24f);
+        go.SetActive(false);
+        return go;
+    }
+
+    void LigneTuto(RectTransform parent, string numero, string action, float y)
+    {
+        var badge = Carre(parent, "Bouton " + numero, new Color(0.95f, 0.8f, 0.3f));
+        Ligne(badge.rectTransform, 22f, y, 30f, 30f);
+        var n = Texte(badge.rectTransform, numero, 22, TextAlignmentOptions.Center, FontStyles.Bold);
+        n.color = new Color(0.1f, 0.08f, 0.04f);
+        Etirer(n.rectTransform, 0f, 1f, 0f);
+        var t = Texte(parent, "Bouton " + numero + " : " + action, 22, TextAlignmentOptions.Left);
+        Ligne(t.rectTransform, 64f, y, 260f, 30f);
     }
 
     Pastille ConstruirePastille(RectTransform parent, int i)
