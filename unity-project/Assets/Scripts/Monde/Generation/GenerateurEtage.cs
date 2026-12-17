@@ -688,6 +688,13 @@ public class GenerateurEtage : MonoBehaviour
         go.name = nom ?? e.modele.NomSalle;
         go.transform.localPosition = Monde(e.translation);
         go.transform.localRotation = Quaternion.Euler(0f, 90f * e.rotation, 0f);
+        // Décors plaqués au mur (nom « [mural] … », étage 3) : contre un mur côté caméra (bas), on n'en verrait que le dos.
+        foreach (var t in go.GetComponentsInChildren<Transform>(true))
+            if (t.name.StartsWith("[mural]"))
+            {
+                var dos = racine.InverseTransformDirection(-t.forward);
+                if (dos.x < -0.5f || dos.z < -0.5f) t.gameObject.SetActive(false);
+            }
 
         var murs = new GameObject("Murs et portes").transform;
         murs.SetParent(racine, false); // repère de l'étage, puis rangé sous la salle

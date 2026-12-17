@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eeb9646f053850e41b04643c28aaed30, type: 3}
+  m_Name: Habillage_Etage3
+  m_EditorClassIdentifier: Assembly-CSharp::HabillageEtage
+  dalles:
+  - modele: {fileID: 919132149155446097, guid: 24e6e02bbbe6c2c449410b7c38517f12, type: 3}
+    poids: 3
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: 4c2b989b16e299942ba6790d56dd7908, type: 3}
+    poids: 3
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: 802c5cd1a4b5336448ce20d847c93d4f, type: 3}
+    poids: 3
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: b28ebcbe84bfdf34ca1aaa3e03463a32, type: 3}
+    poids: 1.5
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: ede0015c0c7968e41b407646a5215557, type: 3}
+    poids: 0.6
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: 7e6611ee025001643b832aeeb83da0e5, type: 3}
+    poids: 0.5
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: bd6ed3d815fae1a4c9eb7c9f1e2cea98, type: 3}
+    poids: 0.3
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: 7858c88e14bf81f4cae87d293b0cb92c, type: 3}
+    poids: 0.15
+    vegetal: 0
+  sousSol: {fileID: 2100000, guid: 9ad85219f8fb13e4ea1b40b5737cdfdf, type: 2}
+  coteDalle: 2
+  mursHauts:
+  - modele: {fileID: 919132149155446097, guid: babcc391a19608c44b56d01b3626f330, type: 3}
+    poids: 1
+    vegetal: 0
+  - modele: {fileID: 919132149155446097, guid: 18a46592216a9c048b307d513bd04acc, type: 3}
+    poids: 1.5
+    vegetal: 0
+  longueurMurHaut: 4
+  epaisseurVisuelle: 0.6
+  shaderCoupe: {fileID: 4800000, guid: 86ba46592464008419a5f5d2c328b09c, type: 3}
+  arase: {fileID: 2100000, guid: 31a3c0f9146b94c46895d7e3cae881d4, type: 2}
+  mursBas: []
+  longueurMurBas: 4
+  torche:
+    modele: {fileID: 919132149155446097, guid: c4198db543c33d74c80a56b08cf647f8, type: 3}
+    poids: 1
+    echelle: 1
+    hauteur: 1.7
+  hauteurFlamme: 0.48
+  decorsMuraux: []
+  chanceDecor: 0.7
+  plantesSol: []
+  densiteSol: 0
+  plantesPiedDeMur: []
+  chancePiedDeMur: 0
+  lierres: []
+  chanceLierre: 0
+  echellePlantes: {x: 0.8, y: 1.35}
+  racines: []
+  chanceRacine: 0
+  moussesMurales: []
+  chanceMousseMurale: 0
+  moussesCrete: []
+  chanceMousseCrete: 0
+  herbesFissures: []
+  densiteFissures: 0
+  hauteurJoints: 0.02
+  porteDouble: {fileID: 7504767487047383814, guid: 3dc08d4f7478da1429598fee412be5d7, type: 3}
+  demiLargeurBattants: 1.22
+  hauteurJambages: 2.5
+  materiauBrume: {fileID: 2100000, guid: 32963b9ec150d8d49b6972ac750d6350, type: 2}
+  couleurBrume: {r: 0.01, g: 0.01, b: 0.015, a: 0.92}
+  couleurFlamme: {r: 1, g: 0.74, b: 0.42, a: 1}
+  intensiteTorche: 2.6
+  porteeTorche: 8.5
+  materiauFlamme: {fileID: 0}
+  intensiteAmbianceSalle: 0.6
+  couleurAmbianceSalle: {r: 1, g: 0.8, b: 0.58, a: 1}
+  ambiance: {r: 0.21, g: 0.19, b: 0.18, a: 1}
+  ambianceHorizon: {r: 0.14, g: 0.12, b: 0.11, a: 1}
+  ambianceSol: {r: 0.06, g: 0.05, b: 0.045, a: 1}
+  couleurLune: {r: 0.95, g: 0.85, b: 0.7, a: 1}
+  intensiteLune: 0.25
+  lumieresParPixel: 4
