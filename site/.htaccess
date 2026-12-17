@@ -2,3 +2,9 @@
 <FilesMatch "^((config|config\.exemple|lib)\.php|README\.md)$">
     Require all denied
 </FilesMatch>
+
+# Le jeu appelle « /proxy?url=… » (comme sur la borne) : renvoyé vers proxy.php.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^proxy$ proxy.php [L,QSA]
+</IfModule>
