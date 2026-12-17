@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 // Coffre (repris d'ExemplePF) : apparaît à la fin d'une salle (Salle.coffreEnFin) avec un petit rebond.
@@ -17,6 +18,9 @@ public class Coffre : MonoBehaviour, IInteractable
     bool ouvert;
     float apparition = 1f; // 0 → 1 pendant le rebond d'apparition
     Vector3 tailleBase;
+    Transform indication;
+    TextMeshPro texteIndication;
+    float hauteurIndication = 1.2f; // au-dessus du pivot, en mètres
 
     public TableDeBonus Table { get => table; set => table = value; }
 
@@ -27,6 +31,39 @@ public class Coffre : MonoBehaviour, IInteractable
         c.radius = 1f;
         tailleBase = transform.localScale;
         AjouterCorpsSolide();
+        CreerIndication();
+    }
+
+    // Bouton à presser, affiché au-dessus du coffre tant qu'il est fermé (le bouton 1 sert à interagir).
+    void CreerIndication()
+    {
+        foreach (var r in GetComponentsInChildren<Renderer>())
+            hauteurIndication = Mathf.Max(hauteurIndication, r.bounds.max.y - transform.position.y + 0.6f);
+        var go = new GameObject("Indication bouton");
+        indication = go.transform;
+        indication.SetParent(transform, false);
+        texteIndication = go.AddComponent<TextMeshPro>();
+        texteIndication.text = "Bouton 1";
+        texteIndication.fontSize = 3f;
+        texteIndication.color = new Color(1f, 0.85f, 0.3f);
+        texteIndication.alignment = TextAlignmentOptions.Center;
+        texteIndication.fontStyle = FontStyles.Bold;
+        texteIndication.outlineWidth = 0.25f;
+        texteIndication.outlineColor = Color.black;
+        texteIndication.rectTransform.sizeDelta = new Vector2(8f, 1f);
+    }
+
+    // Garde l'indication de taille constante (le coffre grandit pendant son apparition), face à la caméra, et qui flotte.
+    void LateUpdate()
+    {
+        bool visible = !ouvert && apparition >= 1f;
+        texteIndication.enabled = visible;
+        if (!visible) return;
+        indication.position = transform.position + Vector3.up * (hauteurIndication + 0.08f * Mathf.Sin(Time.unscaledTime * 3f));
+        var cam = Camera.main;
+        if (cam != null) indication.rotation = cam.transform.rotation;
+        var p = transform.lossyScale;
+        indication.localScale = new Vector3(1f / Mathf.Max(p.x, 0.0001f), 1f / Mathf.Max(p.y, 0.0001f), 1f / Mathf.Max(p.z, 0.0001f));
     }
 
     // La sphère ci-dessus ne sert qu'à l'interaction (trigger) : sans autre collider, les lutins
