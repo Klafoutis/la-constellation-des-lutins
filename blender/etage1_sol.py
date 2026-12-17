@@ -18,7 +18,11 @@ from mathutils import Vector, Matrix, noise
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ETAGE2 = "etage2" in args   # étage 2 : joints de terre brune, aucune herbe, dalles salies (retour de Roman, 10/12)
-args = [a for a in args if a != "etage2"]
+# étage 3 (ateliers des gnomes, retour de Roman du 17/12 : « trop carrelage de métal ») : le même pavé de pierre
+# irrégulier, joints de suie, ni herbe ni mousse ; de rares incrustations de laiton (filet dans un joint, rosace,
+# plaque de repère) au lieu des dalles de métal.
+ETAGE3 = "etage3" in args
+args = [a for a in args if a not in ("etage2", "etage3")]
 SORTIE = (args[0] if args else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace("\\", "/")
 
 J = 0.05        # largeur moyenne d'un joint
@@ -34,6 +38,9 @@ LICHEN = L.LICHEN
 TERRE_BRUNE = (7, 3)   # brun terre de la palette
 SALETE = (7, 0)        # gris brun des taches
 if ETAGE2: MOUSSE = LICHEN = TERRE_BRUNE
+SUIE = (0, 0)          # joints de l'étage 3
+LAITON3, BRONZE3, CUIVRE3 = (5, 2), (1, 3), (2, 0)
+if ETAGE3: MOUSSE = LICHEN = SUIE
 
 
 def uv_val(case, f, bord=False):
@@ -213,7 +220,7 @@ def brin(M, rnd, base, h, dirn, z0=TERRE, case=MOUSSE, larg=0.02, penche=0.5):
 
 
 def touffe(M, rnd, p, hmin, hmax, z0=TERRE, n=None, etal=0.018, z_sol=None):
-    if ETAGE2: return   # pas d'herbe à l'étage 2
+    if ETAGE2 or ETAGE3: return   # pas d'herbe aux étages 2 et 3
     """Touffe qui s'ouvre en gerbe : brins du centre plus hauts et droits, ceux du bord plus courts et couchés
     vers l'extérieur. Deux verts mêlés."""
     n = n or rnd.randint(3, 6)
@@ -334,14 +341,14 @@ def briser(rnd, P, n_coupes):
 
 # ---------- un module ----------
 
-def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=0, n_vise=None):
+def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=0, n_vise=None, laiton=None):
     rnd = random.Random(graine)
     M = Maille()
     # plaque de terre moussue au fond des joints : fixe l'emprise du modèle à 2 x 2 m exactement
-    M.face([(-1, -1, TERRE), (1, -1, TERRE), (1, 1, TERRE), (-1, 1, TERRE)], MOUSSE, 0.93)
+    M.face([(-1, -1, TERRE), (1, -1, TERRE), (1, 1, TERRE), (-1, 1, TERRE)], MOUSSE, 0.88 if ETAGE3 else 0.93)
 
     rects = decouper(rnd, n_vise or rnd.randint(3, 4))
-    teintes = [0.52, 0.62, 0.72] if ETAGE2 else [0.44, 0.56, 0.68]
+    teintes = [0.52, 0.62, 0.72] if ETAGE2 else [0.36, 0.46, 0.56] if ETAGE3 else [0.44, 0.56, 0.68]
     pieces, fentes, creux = [], [], []
     ordre = list(range(len(rects))); rnd.shuffle(ordre)
     a_briser = set(ordre[:fissures])
@@ -416,7 +423,7 @@ def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=
     # mousse en coussinets : elle sort des joints et grimpe sur le bord de presque toutes les dalles ;
     # touffes d'herbe dans la mousse pour les modules « weeds »
     hm = 0.02 if haute else max(0.004, PLAFOND - HAUT - 0.004)
-    for p in pieces:
+    for p in ([] if ETAGE3 else pieces):
         if rnd.random() < (0.85 if not p.eclat else 0.45):
             for _ in range(rnd.randint(1, 2)):
                 i = rnd.randrange(len(p.P))
@@ -428,7 +435,7 @@ def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=
                     c, z = rnd.choice(pts)
                     touffe(M, rnd, c, 0.05, 0.15, n=rnd.randint(4, 6), etal=0.04, z_sol=lambda v: z_sol(v) + 0.006)
     # quelques coussinets isolés dans les joints
-    for r in rects:
+    for r in ([] if ETAGE3 else rects):
         if rnd.random() < 0.5:
             x0, y0, x1, y1 = r
             q = Vector((rnd.choice([x0, x1]), rnd.uniform(y0, y1))) if rnd.random() < 0.5 else Vector((rnd.uniform(x0, x1), rnd.choice([y0, y1])))
@@ -450,6 +457,7 @@ def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=
         if abs(q.x) > 0.99 - r or abs(q.y) > 0.99 - r: continue
         caillou(M, rnd, q, r, z_sol(q) - 0.004, rnd.uniform(0.42, 0.68))
 
+    if laiton: incruster(M, rnd, laiton, rects, pieces)
     # if ETAGE2: salir(M, rnd, pieces)   # taches rondes : trop « pois », la crasse des bords suffit
 
     ob = L.objet(nom, M.bm)
@@ -459,6 +467,60 @@ def module(nom, graine, relief=False, haute=False, fissures=0, trous=0, gravats=
         zmax = max(v.co.z for v in ob.data.vertices)
         if zmax > PLAFOND: print("ATTENTION", nom, "dépasse", round(zmax, 3))
     return ob
+
+
+def pave_m(M, P, z0, z1, case, f, fc=None):
+    """Prisme droit sur le polygone P (dessus + flancs) dans le maillage du module."""
+    n = len(P)
+    M.face([(q.x, q.y, z1) for q in P], case, f)
+    for i in range(n):
+        a, b = P[i], P[(i + 1) % n]
+        M.face([(a.x, a.y, z0), (b.x, b.y, z0), (b.x, b.y, z1), (a.x, a.y, z1)], case, fc if fc is not None else min(0.95, f + 0.25))
+
+
+def cercle(c, r, n, a0=0.0):
+    return [c + Vector((math.cos(a0 + 2 * math.pi * k / n), math.sin(a0 + 2 * math.pi * k / n))) * r for k in range(n)]
+
+
+def incruster(M, rnd, genre, rects, pieces):
+    """Étage 3 : incrustation discrète de métal gnome dans le pavé (rien ne dépasse le dessus des pierres)."""
+    if genre == "filet":
+        # filet de laiton couché au fond d'un joint qui traverse le module (le plus long joint intérieur)
+        coupes = []
+        for x0, y0, x1, y1 in rects:
+            for x in (x0, x1):
+                if -0.99 < x < 0.99: coupes.append(("x", x, y0, y1))
+            for y in (y0, y1):
+                if -0.99 < y < 0.99: coupes.append(("y", y, x0, x1))
+        if not coupes: return
+        sens, v, a, b = max(coupes, key=lambda c: c[3] - c[2])
+        l = 0.014
+        P = [Vector((v - l, a + 0.02)), Vector((v + l, a + 0.02)), Vector((v + l, b - 0.02)), Vector((v - l, b - 0.02))] if sens == "x" else \
+            [Vector((a + 0.02, v - l)), Vector((b - 0.02, v - l)), Vector((b - 0.02, v + l)), Vector((a + 0.02, v + l))]
+        pave_m(M, P, TERRE, BAS + 0.012, LAITON3, 0.62)
+    elif genre == "rosace":
+        # petite rose des vents de bronze et de laiton sertie dans la plus grande pierre
+        p = max(pieces, key=lambda q: aire(q.P))
+        c = centre(p.P)
+        z = p.z(c) + 0.002
+        pave_m(M, cercle(c, 0.2, 12), z - 0.02, z, BRONZE3, 0.78)
+        pave_m(M, cercle(c, 0.165, 12), z, z + 0.003, LAITON3, 0.66)
+        for k in range(4):
+            a = k * math.pi / 2
+            d = Vector((math.cos(a), math.sin(a))); t = Vector((-d.y, d.x))
+            M.face([(c.x + t.x * 0.035, c.y + t.y * 0.035, z + 0.005), (c.x + d.x * 0.15, c.y + d.y * 0.15, z + 0.005),
+                    (c.x - t.x * 0.035, c.y - t.y * 0.035, z + 0.005)], BRONZE3 if k else CUIVRE3, 0.35 if k else 0.4)
+        pave_m(M, cercle(c, 0.025, 6), z + 0.003, z + 0.008, LAITON3, 0.3)
+    elif genre == "plaque":
+        # plaque de repère des gnomes : petit carré de cuivre riveté sur une pierre, de travers
+        p = rnd.choice(pieces)
+        c = centre(p.P) + Vector((rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1)))
+        a = rnd.uniform(0, 6.3)
+        z = p.z(c) + 0.001
+        pave_m(M, cercle(c, 0.12, 4, a + math.pi / 4), z - 0.01, z + 0.004, CUIVRE3, 0.5)
+        for k in range(4):
+            q = c + Vector((math.cos(a + k * math.pi / 2), math.sin(a + k * math.pi / 2))) * 0.085
+            pave_m(M, cercle(q, 0.012, 5), z + 0.004, z + 0.008, LAITON3, 0.35)
 
 
 def salir(M, rnd, pieces):
@@ -480,6 +542,17 @@ def salir(M, rnd, pieces):
             M.face([(q.x, q.y, p.z(q) + 0.008) for q in pts], case, f)
 
 
+VARIANTES3 = [
+    ("sol3_pave_A", dict(graine=31)),
+    ("sol3_pave_B", dict(graine=32)),
+    ("sol3_pave_C", dict(graine=33, n_vise=4)),
+    ("sol3_pave_fissure", dict(graine=34, fissures=1)),
+    ("sol3_pave_casse", dict(graine=35, fissures=2, gravats=10)),
+    ("sol3_pave_filet", dict(graine=36, laiton="filet")),
+    ("sol3_pave_rosace", dict(graine=37, n_vise=3, laiton="rosace")),
+    ("sol3_pave_plaque", dict(graine=38, laiton="plaque")),
+]
+
 VARIANTES = [
     ("sol_dalle_A", dict(graine=11)),
     ("sol_dalle_B", dict(graine=12)),
@@ -499,7 +572,7 @@ if __name__ == "__main__":
     os.makedirs(SORTIE + "/apercus", exist_ok=True)
     os.makedirs(SORTIE + "/blend", exist_ok=True)
     obs = []
-    for nom, kw in VARIANTES:
+    for nom, kw in (VARIANTES3 if ETAGE3 else VARIANTES):
         ob = module(nom, **kw)
         obs.append(ob)
     for ob in obs:
