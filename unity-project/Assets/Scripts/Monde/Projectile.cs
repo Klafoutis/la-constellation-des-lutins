@@ -4,6 +4,12 @@ using UnityEngine;
 // (sauf pendant les frames d'invincibilité de l'esquive) et disparaît contre un mur.
 // Un composant IEffetLutin sur le même objet (sorts de l'étage 4) ajoute un effet au lutin touché,
 // sauf si un point d'armure a bloqué le coup.
+// Décor touché par un projectile ennemi (qui s'arrête dessus).
+public interface IToucheParProjectile
+{
+    void ToucheParProjectile(Projectile p);
+}
+
 public class Projectile : MonoBehaviour
 {
     // Projectiles en vol : le joyau orbital et le hibou s'en servent pour les détruire.
@@ -56,6 +62,8 @@ public class Projectile : MonoBehaviour
             }
             if (hit.collider.GetComponentInParent<Ennemi>() == null) // ne s'arrête pas sur les autres ennemis
             {
+                // Décor qui réagit aux projectiles (couvertures brisées par les boulets, étage 3).
+                hit.collider.GetComponentInParent<IToucheParProjectile>()?.ToucheParProjectile(this);
                 Destroy(gameObject);
                 return;
             }
