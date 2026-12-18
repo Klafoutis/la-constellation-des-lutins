@@ -56,7 +56,7 @@ public class LutinController : MonoBehaviour
     // Taille visée au plus fort du rapetissement (sacoche de bombes, animation).
     public float DodgeShrink => dodgeShrink;
 
-    // Visuels provisoires faits par le code (rapetissement, lutin couché à la mort).
+    // Visuels provisoires faits par le code (lutin couché à la mort ; le rapetissement de l'esquive reste toujours).
     // LutinAnimator les coupe quand de vraies animations sont branchées.
     public bool ProceduralVisuals { get; set; } = true;
 
@@ -234,17 +234,17 @@ public class LutinController : MonoBehaviour
     void EndDodge()
     {
         dodgeTimer = 0f;
-        if (visual != null && ProceduralVisuals)
-        {
-            visual.localRotation = Quaternion.identity;
-            visual.localScale = visualBaseScale;
-        }
+        if (visual == null) return;
+        visual.localScale = visualBaseScale;
+        if (ProceduralVisuals) visual.localRotation = Quaternion.identity;
     }
 
     // Rapetissement : le lutin rétrécit très vite, puis reprend sa taille à la fin de l'esquive.
+    // C'est l'esquive du jeu : gardé aussi avec le modèle animé (le visuel a son pivot aux pieds,
+    // la lutine rapetisse donc en restant au sol, pendant que l'Animator joue le clip d'esquive).
     void UpdateDodgeVisual()
     {
-        if (visual == null || !ProceduralVisuals || !IsDodging) return;
+        if (visual == null || !IsDodging) return;
         float t = 1f - dodgeTimer / dodgeDuration;
         float k = t < 0.25f ? t / 0.25f : t > 0.7f ? (1f - t) / 0.3f : 1f; // rétrécit, reste petit, regrandit
         visual.localScale = visualBaseScale * Mathf.Lerp(1f, dodgeShrink, Mathf.Clamp01(k));

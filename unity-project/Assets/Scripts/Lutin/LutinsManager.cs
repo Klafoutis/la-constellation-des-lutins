@@ -14,8 +14,7 @@ public class LutinsManager : MonoBehaviour
     [SerializeField] Transform spawnPoint;
     [Tooltip("Décalage du joueur 2 par rapport au joueur 1 quand il arrive ou revient")]
     [SerializeField] Vector3 partnerOffset = new Vector3(1.5f, 0f, 0f);
-    [Tooltip("Couleurs provisoires des deux lutins (matériaux Player1 et Player2)")]
-    [SerializeField] Material[] playerMaterials;
+    // La tunique (rouge, bleue) est choisie par le prefab du lutin lui-même (TenueLutine).
 
     readonly List<PlayerStats> players = new List<PlayerStats>();
 
@@ -45,10 +44,8 @@ public class LutinsManager : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
-    // Couleurs des lutins réglables depuis le back-office (relues au début de chaque partie).
     void OnEnable()
     {
-        GameSettings.Changed += AppliquerCouleurs;
         GameEvents.RunLost += Finir;
         GameEvents.RunWon += Finir;
         GameEvents.RunStarted += Reprendre;
@@ -56,23 +53,9 @@ public class LutinsManager : MonoBehaviour
 
     void OnDisable()
     {
-        GameSettings.Changed -= AppliquerCouleurs;
         GameEvents.RunLost -= Finir;
         GameEvents.RunWon -= Finir;
         GameEvents.RunStarted -= Reprendre;
-    }
-
-    void AppliquerCouleurs()
-    {
-        foreach (var p in players) if (p != null) AppliquerCouleur(p);
-    }
-
-    // Teinte les objets nommés « Corps » du lutin (instance de son matériau : Player1 / Player2 restent intacts).
-    static void AppliquerCouleur(PlayerStats lutin)
-    {
-        var couleur = GameSettings.CouleurLutin(lutin.PlayerIndex);
-        foreach (var r in lutin.GetComponentsInChildren<Renderer>())
-            if (r.name == "Corps") r.material.color = couleur;
     }
 
     void Start()
@@ -99,11 +82,10 @@ public class LutinsManager : MonoBehaviour
         // Effets des objets bonus (compagnons, joyau, bombes, taille…).
         if (lutin.GetComponent<LutinBonus>() == null) lutin.gameObject.AddComponent<LutinBonus>();
 
-        // Couleur provisoire : appliquée aux objets nommés « Corps » dans le prefab.
-        if (playerMaterials != null && playerMaterials.Length >= index && playerMaterials[index - 1] != null)
-            foreach (var r in lutin.GetComponentsInChildren<Renderer>())
-                if (r.name == "Corps") r.sharedMaterial = playerMaterials[index - 1];
-        AppliquerCouleur(lutin);
+        // Tunique de la joueuse : rouge pour le joueur 1, bleue pour le joueur 2 (les couleurs du back-office
+        // GameSettings.CouleurLutin restent celles de l'interface).
+        var tenue = lutin.GetComponent<TenueLutine>();
+        if (tenue != null) tenue.Appliquer(index);
 
         players.Add(lutin);
         PlayerJoined?.Invoke(lutin);
