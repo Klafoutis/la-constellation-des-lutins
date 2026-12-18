@@ -22,6 +22,9 @@ public class LutinObjetsVisibles : MonoBehaviour
         public Transform ancre;
     }
 
+    [Tooltip("Désactivé pour l'instant (retour de Roman, 18/12) : rien ne s'affiche sur la lutine. Cocher pour réactiver.")]
+    [SerializeField] bool afficherObjets = false;
+
     [SerializeField] CatalogueObjetsVisibles catalogue;
     [Tooltip("Points d'accroche sur le modèle du lutin, dans l'ordre où on les remplit")]
     [SerializeField] Point[] points = new Point[0];
@@ -74,13 +77,10 @@ public class LutinObjetsVisibles : MonoBehaviour
 
     void Rafraichir(PlayerStats s)
     {
+        if (!afficherObjets) { Vider(); return; }
         if (MemesObjets(s.Items)) return; // la vie a changé, pas les objets
 
-        foreach (var go in instances) if (go != null) Destroy(go);
-        instances.Clear();
-        affiches.Clear();
-        ObjetsSurLaPile = 0;
-        Array.Clear(hauteurColonnes, 0, hauteurColonnes.Length);
+        Vider();
 
         var libres = new List<Point>();
         foreach (var p in points) if (p != null && p.ancre != null) libres.Add(p);
@@ -113,6 +113,15 @@ public class LutinObjetsVisibles : MonoBehaviour
 
             if (colonne >= 0) PoserSurLaPile(go, ancre, colonne);
         }
+    }
+
+    void Vider()
+    {
+        foreach (var go in instances) if (go != null) Destroy(go);
+        instances.Clear();
+        affiches.Clear();
+        ObjetsSurLaPile = 0;
+        Array.Clear(hauteurColonnes, 0, hauteurColonnes.Length);
     }
 
     // Objet du catalogue : seulement son emplacement préféré, s'il est libre.
