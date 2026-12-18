@@ -40,9 +40,11 @@ public class Coffre : MonoBehaviour, IInteractable
         foreach (var r in GetComponentsInChildren<Renderer>())
             hauteurIndication = Mathf.Max(hauteurIndication, r.bounds.max.y - transform.position.y + 0.6f);
         var go = new GameObject("Indication bouton");
-        indication = go.transform;
-        indication.SetParent(transform, false);
+        go.transform.SetParent(transform, false);
         texteIndication = go.AddComponent<TextMeshPro>();
+        // TextMeshPro remplace le Transform de l'objet par un RectTransform : on mémorise le transform APRÈS l'ajout
+        // (avant, la référence visait l'ancien Transform détruit : MissingReferenceException dans LateUpdate).
+        indication = texteIndication.transform;
         texteIndication.text = "Bouton 1";
         texteIndication.fontSize = 3f;
         texteIndication.color = new Color(1f, 0.85f, 0.3f);
@@ -56,6 +58,7 @@ public class Coffre : MonoBehaviour, IInteractable
     // Garde l'indication de taille constante (le coffre grandit pendant son apparition), face à la caméra, et qui flotte.
     void LateUpdate()
     {
+        if (indication == null || texteIndication == null) return;
         bool visible = !ouvert && apparition >= 1f;
         texteIndication.enabled = visible;
         if (!visible) return;

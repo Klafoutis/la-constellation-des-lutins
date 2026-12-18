@@ -47,8 +47,10 @@ public class LutinSettings : ScriptableObject
 
     [Header("Sac à dos")]
     [Tooltip("Poids pour lequel le sac atteint sa taille maximale")] public float backpackFullWeight = 25f;
-    public float backpackMinScale = 0.6f;
-    public float backpackMaxScale = 1.8f;
+    [Tooltip("Taille du sac à vide")] public float backpackMinScale = 0.96f;
+    [Tooltip("Taille du sac au poids maximum (énorme : plus gros que la lutine)")] public float backpackMaxScale = 3.6f;
+    [Tooltip("Courbe de croissance : sous 1, le sac grossit dès les premiers kilos")] public float backpackExponent = 0.7f;
+    [Tooltip("Gonflement du sac à chaque objet ramassé (0,25 = dépasse de 25 %)")] public float backpackPop = 0.25f;
 
     [Header("Attaque (épée)")]
     public float attackDamage = 20f;
