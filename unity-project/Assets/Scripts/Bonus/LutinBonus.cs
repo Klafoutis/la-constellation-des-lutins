@@ -49,6 +49,28 @@ public class LutinBonus : MonoBehaviour
             tailleEpeeBase = epee.localScale;
             rendusEpee = epee.GetComponentsInChildren<Renderer>();
         }
+        TrouverArmesDuModele();
+    }
+
+    // Armes du modèle de la lutine (attachées à la main dans le FBX), une par palier.
+    static readonly string[] NomsArmes = { "Arme_Club", "Arme_EpeeFer", "Arme_Acier", "Arme_Astrale" };
+    GameObject[] armesModele;
+    Vector3[] tailleArmesBase;
+
+    void TrouverArmesDuModele()
+    {
+        var trouvees = new GameObject[NomsArmes.Length];
+        int n = 0;
+        foreach (var t in GetComponentsInChildren<Transform>(true))
+        {
+            int i = System.Array.IndexOf(NomsArmes, t.name);
+            if (i >= 0 && trouvees[i] == null) { trouvees[i] = t.gameObject; n++; }
+        }
+        if (n == 0) return; // pas de modèle : épée provisoire
+        armesModele = trouvees;
+        tailleArmesBase = new Vector3[trouvees.Length];
+        for (int i = 0; i < trouvees.Length; i++)
+            if (trouvees[i] != null) tailleArmesBase[i] = trouvees[i].transform.localScale;
     }
 
     void OnEnable()
@@ -83,8 +105,15 @@ public class LutinBonus : MonoBehaviour
         // Jambonneau : le lutin grandit (le CharacterController suit l'échelle, la hitbox aussi).
         transform.localScale = tailleBase * (1f + Mathf.Max(0f, s.GetEffectTotal(ItemEffect.Growth)));
 
-        // Champignon : le bras d'attaque (l'épée provisoire) grossit.
-        if (epee != null) epee.localScale = tailleEpeeBase * (1f + Mathf.Max(0f, s.GetEffectTotal(ItemEffect.ArmGrowth)));
+        // Champignon : le bras d'attaque grossit (les armes du modèle, sinon l'épée provisoire ;
+        // l'os de la main est piloté par l'animation, on grossit donc les armes elles-mêmes).
+        float bras = 1f + Mathf.Max(0f, s.GetEffectTotal(ItemEffect.ArmGrowth));
+        if (armesModele != null)
+        {
+            for (int i = 0; i < armesModele.Length; i++)
+                if (armesModele[i] != null) armesModele[i].transform.localScale = tailleArmesBase[i] * bras;
+        }
+        else if (epee != null) epee.localScale = tailleEpeeBase * bras;
 
         MettreAJourArme(Mathf.RoundToInt(s.GetEffectMax(ItemEffect.WeaponTier)));
         MettreAJourJoyaux(s);
@@ -97,6 +126,16 @@ public class LutinBonus : MonoBehaviour
         if (palier == palierAffiche) return;
         palierAffiche = palier;
         if (modeleArme != null) Destroy(modeleArme);
+
+        // Modèle de la lutine : seule l'arme du palier est visible (0 club, 1 épée en fer, 2 acier, 3 astrale).
+        if (armesModele != null)
+        {
+            int visible = Mathf.Clamp(palier, 0, armesModele.Length - 1);
+            while (visible > 0 && armesModele[visible] == null) visible--;
+            for (int i = 0; i < armesModele.Length; i++)
+                if (armesModele[i] != null) armesModele[i].SetActive(i == visible);
+            return;
+        }
 
         var modele = R.ModeleArme(palier);
         if (modele != null && epee != null)

@@ -188,12 +188,6 @@ public static class LutinSetupBuilder
         SetField(manager, "lutinPrefab", lutinPrefab.GetComponent<PlayerStats>());
         SetField(manager, "settings", settings);
         SetField(manager, "spawnPoint", spawn);
-        var so = new SerializedObject(manager);
-        var mats = so.FindProperty("playerMaterials");
-        mats.arraySize = 2;
-        mats.GetArrayElementAtIndex(0).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Player1.mat");
-        mats.GetArrayElementAtIndex(1).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Player2.mat");
-        so.ApplyModifiedPropertiesWithoutUndo();
 
         // Outils de test
         var tests = new GameObject("Tests").transform;

@@ -542,12 +542,6 @@ public static class BonusBuilder
         Champ(manager, "lutinPrefab", AssetDatabase.LoadAssetAtPath<PlayerStats>(LutinPrefabPath));
         Champ(manager, "settings", AssetDatabase.LoadAssetAtPath<LutinSettings>("Assets/Settings/LutinSettings.asset"));
         Champ(manager, "spawnPoint", depart);
-        var so = new SerializedObject(manager);
-        var mats = so.FindProperty("playerMaterials");
-        mats.arraySize = 2;
-        mats.GetArrayElementAtIndex(0).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Player1.mat");
-        mats.GetArrayElementAtIndex(1).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Player2.mat");
-        so.ApplyModifiedPropertiesWithoutUndo();
 
         // Tous les objets bonus, en grille, avec leur nom au-dessus (hors salle : ils se ramassent tout de suite).
         var objetPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Monde/ObjetAuSol.prefab");

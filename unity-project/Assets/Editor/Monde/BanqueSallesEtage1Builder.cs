@@ -12,7 +12,7 @@ using UnityEngine;
 // (modèles Blender et KayKit, éclairage, braseros invocateurs…). Penser à garder ModeleSalle à jour (rectangles,
 // zones bloquées). Le menu « Reconstruire (écrase) » a été retiré : il aurait remis les primitives provisoires.
 // La banque existante n'est pas modifiée non plus (liste des salles, matériaux) : la Salle des feux en a été
-// retirée à la main et n'est plus construite.
+// retirée à la main et n'est plus construite, l'Escalier monumental aussi (18/12 : ses marches ne collaient plus avec le sol).
 // Menu : Monde > Construire la banque de salles de l'étage 1.
 public static class BanqueSallesEtage1Builder
 {

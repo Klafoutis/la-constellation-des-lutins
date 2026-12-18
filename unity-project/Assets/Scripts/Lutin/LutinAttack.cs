@@ -60,6 +60,8 @@ public class LutinAttack : MonoBehaviour
     float Windup => stats.Settings.attackWindup / SpeedFactor;
     float Active => stats.Settings.attackActive / SpeedFactor;
     float Recovery => (combo == 2 ? stats.Settings.attackRecoveryFinisher : stats.Settings.attackRecovery) / SpeedFactor;
+    // Durée totale du coup en cours (préparation + coup + récupération) : l'animation du coup est calée dessus.
+    public float DureeCoup => Windup + Active + Recovery;
 
     // Balayage de l'épée fait par le code. LutinAnimator le coupe quand de vraies animations sont branchées.
     public bool ProceduralVisuals { get; set; } = true;
@@ -69,7 +71,13 @@ public class LutinAttack : MonoBehaviour
         stats = GetComponent<PlayerStats>();
         input = GetComponent<LutinInput>();
         controller = GetComponent<LutinController>();
-        if (sword != null) sword.localRotation = CoupEpee.Repos;
+    }
+
+    // Dans Start et pas dans Awake : LutinAnimator coupe les visuels provisoires dans son Awake
+    // (avec le modèle animé, l'épée est l'os de la main, que l'animation oriente).
+    void Start()
+    {
+        if (sword != null && ProceduralVisuals) sword.localRotation = CoupEpee.Repos;
     }
 
     void OnEnable() => stats.Died += OnDied;

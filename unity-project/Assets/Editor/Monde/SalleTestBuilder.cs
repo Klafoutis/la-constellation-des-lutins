@@ -378,12 +378,6 @@ public static class SalleTestBuilder
         Champ(manager, "lutinPrefab", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Lutin/Lutin.prefab").GetComponent<PlayerStats>());
         Champ(manager, "settings", AssetDatabase.LoadAssetAtPath<LutinSettings>("Assets/Settings/LutinSettings.asset"));
         Champ(manager, "spawnPoint", departEtage1.Find("PointDepart"));
-        var mso = new SerializedObject(manager);
-        var mats = mso.FindProperty("playerMaterials");
-        mats.arraySize = 2;
-        mats.GetArrayElementAtIndex(0).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Player1.mat");
-        mats.GetArrayElementAtIndex(1).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Player2.mat");
-        mso.ApplyModifiedPropertiesWithoutUndo();
 
         // Outils de test.
         var tests = new GameObject("Tests");
